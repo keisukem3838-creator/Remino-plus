@@ -36,25 +36,6 @@ const bedMeshes=beds.map(b=>{const g=new THREE.Group();const base=new THREE.Mesh
 const crystal=new THREE.Mesh(new THREE.OctahedronGeometry(.38),new THREE.MeshStandardMaterial({color:0xffd76a,metalness:.25,roughness:.3}));crystal.position.set(9.5,.65,7.5);scene.add(crystal);
 function draw(){playerMesh.visible=player.alive;playerMesh.position.set(player.x,0,player.y);playerMesh.rotation.y=player.attack>0?Math.sin(frame)*.5:0;bots.forEach((b,i)=>{botMeshes[i].visible=b.alive;botMeshes[i].position.set(b.x,0,b.y)});beds.forEach((b,i)=>{bedMeshes[i].visible=i===0?playerBed:bots[i-1].bed});crystal.rotation.y+=.035;crystal.rotation.x+=.012;renderer.render(scene,camera)}
 window.addEventListener("resize",()=>{const width=gameHost.clientWidth;renderer.setSize(width,width*3/4);camera.aspect=4/3;camera.updateProjectionMatrix()});renderer.setSize(gameHost.clientWidth,gameHost.clientWidth*3/4);
-const colors=['#3997ff','#ef5350','#48c878','#e5bd43'];
-const names=['BLUE','RED','GREEN','YELLOW'];
-const islands=[{x:2,y:2},{x:15,y:2},{x:15,y:12},{x:2,y:12}];
-const player={x:2.5,y:11.1,hp:100,coins:0,blocks:0,power:1,alive:true,respawn:0,attack:0};
-const bots=[{x:15.2,y:2.8,team:1,hp:100,alive:true,bed:true,cd:0},{x:15.2,y:11.2,team:2,hp:100,alive:true,bed:true,cd:0},{x:2.8,y:2.8,team:3,hp:100,alive:true,bed:true,cd:0}];
-const beds=[{x:2,y:12,team:0},{x:15,y:2,team:1},{x:15,y:12,team:2},{x:2,y:2,team:3}];
-let running=true,ended=false,frame=0,keys={},message='中央の資源を集めよう！',playerBed=true;
-const bridges=[[{x:3,y:11},{x:4,y:10},{x:5,y:9},{x:6,y:8},{x:7,y:7},{x:8,y:7},{x:9,y:7},{x:10,y:7},{x:11,y:7},{x:12,y:8},{x:13,y:9},{x:14,y:10}], [{x:14,y:2},{x:13,y:3},{x:12,y:4},{x:11,y:5},{x:10,y:6},{x:9,y:7},{x:8,y:7},{x:7,y:7},{x:6,y:7},{x:5,y:6},{x:4,y:5},{x:3,y:4}], [{x:14,y:11},{x:13,y:10},{x:12,y:9},{x:11,y:8},{x:10,y:7},{x:9,y:7},{x:8,y:7},{x:7,y:7},{x:6,y:7},{x:5,y:8},{x:4,y:9},{x:3,y:10}], [{x:3,y:2},{x:4,y:3},{x:5,y:4},{x:6,y:5},{x:7,y:6},{x:8,y:7},{x:9,y:7},{x:10,y:7},{x:11,y:7},{x:12,y:6},{x:13,y:5},{x:14,y:4}]];
-function island(x,y){return (x<=4&&y<=4)||(x>=13&&y<=4)||(x>=13&&y>=10)||(x<=4&&y>=10)}
-function walkable(x,y){let a=Math.round(x),b=Math.round(y);if(a<0||b<0||a>=20||b>=15)return false;if(island(a,b))return true;if(a>=7&&a<=12&&b>=6&&b<=8)return true;return bridges.some(path=>path.some(p=>p.x===a&&p.y===b))}
-function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
-function setMsg(s){message=s;document.getElementById('status').textContent=s}
-function draw(){ctx.clearRect(0,0,W,H);ctx.fillStyle='#17243a';ctx.fillRect(0,0,W,H);
- for(let y=0;y<15;y++)for(let x=0;x<20;x++){if(walkable(x,y)){ctx.fillStyle=island(x,y)?'#536d54':(x>=7&&x<=12&&y>=6&&y<=8?'#8b7958':'#927c5d');ctx.fillRect(x*T+1,y*T+1,T-2,T-2);if(island(x,y)){ctx.fillStyle='#ffffff0c';ctx.fillRect(x*T+5,y*T+5,7,7)}}}
- ctx.fillStyle='#c9a96a';ctx.beginPath();ctx.arc(9.5*T,7.5*T,18,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.font='12px sans-serif';ctx.fillText('✦',9.5*T-4,7.5*T+4);
- beds.forEach(b=>{if(b.team===0||bots[b.team-1].bed){ctx.fillStyle=colors[b.team];ctx.fillRect(b.x*T-14,b.y*T-8,28,17);ctx.fillStyle='#fff';ctx.fillRect(b.x*T-10,b.y*T-6,20,4);ctx.fillStyle='#222';ctx.font='bold 10px sans-serif';ctx.fillText('BED',b.x*T-11,b.y*T+19)}});
- bots.forEach(b=>{if(!b.alive)return;ctx.fillStyle=colors[b.team];ctx.beginPath();ctx.arc(b.x*T,b.y*T,12,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.fillRect(b.x*T-5,b.y*T-3,3,3);ctx.fillRect(b.x*T+2,b.y*T-3,3,3)});
- if(player.alive){ctx.fillStyle=colors[0];ctx.beginPath();ctx.arc(player.x*T,player.y*T,13,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.fillRect(player.x*T-5,player.y*T-4,3,3);ctx.fillRect(player.x*T+2,player.y*T-4,3,3);if(player.attack>0){ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(player.x*T,player.y*T,24,-.8,.8);ctx.stroke()}}
- }
 function updateUI(){['hp','coins','blocks','power'].forEach((id,i)=>document.getElementById(id).textContent=[player.hp,player.coins,player.blocks,player.power][i]);document.getElementById('blueBed').textContent=playerBed?'ベッドあり':'ベッドなし';['red','green','yellow'].forEach((id,i)=>document.getElementById(id+'Bed').textContent=bots[i].bed?'ベッドあり':'ベッドなし')}
 function moveEntity(e,dx,dy,speed){let nx=e.x+dx*speed,ny=e.y+dy*speed;if(walkable(nx,e.y))e.x=nx;if(walkable(e.x,ny))e.y=ny}
 function attack(){if(!player.alive||ended)return;player.attack=8;let target=bots.filter(b=>b.alive&&dist(player,b)<1.25).sort((a,b)=>dist(player,a)-dist(player,b))[0];if(target){target.hp-=player.power*25;if(target.hp<=0){target.alive=false;player.coins+=5;setMsg(names[target.team]+'を倒した！ +5コイン')}else setMsg(names[target.team]+'に攻撃！')}else setMsg('敵が近くにいないよ');}
