@@ -60,7 +60,8 @@ main{max-width:1240px;margin:auto;padding:32px 5% 70px}.hero{min-height:280px;bo
 </div>
 <script>
 const games=[
- {id:'battle',name:'バトルアリーナ',cat:'アクション',emoji:'⚔️',bg:'linear-gradient(135deg,#3b438c,#9a4cb6)',desc:'プレイヤーとCPUが武器で戦う対戦ゲーム。',players:'ひとりで遊べる'},\n {id:'bedwars',name:'ベッドウォーズ',cat:'アクション',emoji:'🛏️',bg:'linear-gradient(135deg,#2778bb,#37a66d)',desc:'4チームでベッドを守り、敵のベッドを破壊しよう！',players:'ひとりで遊べる'},
+ {id:'battle',name:'バトルアリーナ',cat:'アクション',emoji:'⚔️',bg:'linear-gradient(135deg,#3b438c,#9a4cb6)',desc:'プレイヤーとCPUが武器で戦う対戦ゲーム。',players:'ひとりで遊べる'},
+ {id:'bedwars',name:'ベッドウォーズ',cat:'アクション',emoji:'🛏️',bg:'linear-gradient(135deg,#2778bb,#37a66d)',desc:'4チームでベッドを守り、敵のベッドを破壊しよう！',players:'ひとりで遊べる'},
  
  {id:'tap',name:'タップマスター',cat:'カジュアル',emoji:'⚡',bg:'linear-gradient(135deg,#f5a742,#e85d75)',desc:'10秒間でどれだけタップできるか挑戦！',players:'ひとりで遊べる'},
  {id:'memory',name:'絵合わせチャレンジ',cat:'パズル',emoji:'🧠',bg:'linear-gradient(135deg,#4279cb,#8b65db)',desc:'同じ絵文字のペアを見つけよう！',players:'ひとりで遊べる'},
@@ -78,7 +79,8 @@ function renderGames(){
 }
 function setCategory(c,el){category=c;document.querySelectorAll('.chip').forEach(x=>x.classList.remove('active'));el.classList.add('active');renderGames()}
 function openGame(id){
- if(id==='battle'){window.location.href='battle.html';return;}\n if(id==='bedwars'){window.location.href='bedwars.html';return;}
+ if(id==='battle'){window.location.href='battle.html';return;}
+ if(id==='bedwars'){window.location.href='bedwars.html';return;}
  const g=games.find(x=>x.id===id);if(!g||g.soon)return;
  document.getElementById('modalTitle').textContent=g.name;document.getElementById('modalDesc').textContent=g.desc;
  document.getElementById('modal').classList.add('show');
