@@ -1,0 +1,118 @@
+from pathlib import Path
+
+html = r'''<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Remino+ | PLAY YOUR WORLD</title>
+<style>
+:root{--bg:#0b0d18;--panel:#15192a;--panel2:#1d2338;--text:#f5f6ff;--muted:#9ba3bd;--purple:#8b6cff;--cyan:#45d9e8;--line:rgba(255,255,255,.09)}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% -10%,#282052 0,transparent 34%),var(--bg);color:var(--text);font-family:Inter,"Noto Sans JP",system-ui,sans-serif}
+button,input{font:inherit}.top{height:72px;display:flex;align-items:center;justify-content:space-between;padding:0 5%;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(11,13,24,.88);backdrop-filter:blur(16px);z-index:5}
+.brand{font-size:25px;font-weight:900;letter-spacing:-1px}.brand span{color:var(--purple)}.nav{display:flex;gap:26px;color:var(--muted);font-size:14px}.nav a{color:inherit;text-decoration:none}.nav a:hover{color:white}
+.profile{border:1px solid var(--line);background:var(--panel);color:white;padding:9px 15px;border-radius:12px}
+main{max-width:1240px;margin:auto;padding:32px 5% 70px}.hero{min-height:280px;border-radius:26px;padding:38px;display:flex;align-items:center;justify-content:space-between;overflow:hidden;background:linear-gradient(115deg,#392b77,#6045b8 48%,#1d8d9d);position:relative}
+.hero:after{content:"✦";position:absolute;font-size:260px;right:10%;top:-55px;color:#ffffff18;transform:rotate(18deg)}
+.hero-copy{max-width:570px;position:relative;z-index:1}.eyebrow{font-size:12px;letter-spacing:3px;font-weight:800;color:#d9d0ff}.hero h1{font-size:clamp(34px,5vw,58px);line-height:1.12;margin:13px 0}.hero p{color:#e5e1ff;line-height:1.8;margin-bottom:24px}.primary{border:0;border-radius:13px;background:white;color:#34246f;font-weight:850;padding:13px 21px;cursor:pointer}.hero-art{font-size:115px;filter:drop-shadow(0 18px 20px #15102b80);z-index:1;margin-right:8%}
+.section-head{display:flex;justify-content:space-between;align-items:end;margin:38px 0 18px}.section-head h2{font-size:22px;margin:0}.section-head p{margin:5px 0 0;color:var(--muted);font-size:13px}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}.search{flex:1;min-width:210px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 15px;color:white;outline:none}.search:focus{border-color:var(--purple)}
+.chip{border:1px solid var(--line);background:var(--panel);color:var(--muted);padding:10px 15px;border-radius:12px;cursor:pointer}.chip.active,.chip:hover{background:#352963;color:white;border-color:#765ce0}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.game{background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden;transition:.2s;cursor:pointer}.game:hover{transform:translateY(-5px);border-color:#7560c7;box-shadow:0 14px 35px #0004}.thumb{height:155px;display:grid;place-items:center;font-size:68px;position:relative}.thumb small{position:absolute;top:12px;left:12px;background:#0b0d18b8;padding:5px 9px;border-radius:8px;font-size:11px;color:#fff}.game-info{padding:15px}.game-info h3{margin:0 0 7px;font-size:17px}.game-info p{margin:0;color:var(--muted);font-size:12px;line-height:1.6}.game-bottom{display:flex;justify-content:space-between;align-items:center;margin-top:14px;color:var(--muted);font-size:12px}.play{background:#30265a;color:#d9d0ff;border:0;padding:8px 13px;border-radius:9px;font-weight:750;cursor:pointer}
+.empty{display:none;text-align:center;color:var(--muted);padding:35px}.footer{text-align:center;color:#69718b;font-size:12px;margin-top:55px}
+.modal{position:fixed;inset:0;background:#050610d9;display:none;place-items:center;padding:18px;z-index:10}.modal.show{display:grid}.modal-box{width:min(520px,100%);background:#171b2d;border:1px solid var(--line);border-radius:22px;padding:24px;position:relative}.close{position:absolute;right:17px;top:14px;background:transparent;border:0;color:white;font-size:25px;cursor:pointer}.modal-box h2{margin:0 35px 8px 0}.muted{color:var(--muted);font-size:13px}.game-area{margin-top:18px;background:#0d1020;border-radius:15px;min-height:190px;padding:20px;display:grid;place-items:center;text-align:center}.action{border:0;border-radius:11px;background:linear-gradient(120deg,var(--purple),#5b9cf4);color:white;padding:12px 19px;font-weight:800;cursor:pointer;margin:8px}.big-number{font-size:42px;font-weight:900}.tile-row{display:flex;gap:9px;flex-wrap:wrap;justify-content:center}.tile{width:58px;height:58px;border:0;border-radius:12px;background:#292f4c;color:white;font-size:25px;cursor:pointer}
+@media(max-width:800px){.nav{display:none}.grid{grid-template-columns:repeat(2,1fr)}.hero{padding:28px}.hero-art{font-size:80px;margin-right:0}}
+@media(max-width:540px){main{padding:20px 4% 50px}.grid{grid-template-columns:1fr}.hero{min-height:260px}.hero-art{position:absolute;right:15px;bottom:10px;opacity:.35;font-size:110px}.hero-copy{max-width:100%}.section-head{margin-top:30px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">Remino<span>+</span></div>
+  <nav class="nav"><a href="#home">ホーム</a><a href="#games">ゲーム</a><a href="#about">Remino+について</a></nav>
+  <button class="profile" onclick="showProfile()">👤 マイページ</button>
+</header>
+<main id="home">
+  <section class="hero">
+    <div class="hero-copy">
+      <div class="eyebrow">WELCOME TO REMINO+</div>
+      <h1>遊びたい世界が、<br>ここにある。</h1>
+      <p>いろんなゲームを見つけて、遊んで、自分だけのお気に入りを見つけよう。</p>
+      <button class="primary" onclick="document.querySelector('#games').scrollIntoView({behavior:'smooth'})">ゲームを探す　→</button>
+    </div>
+    <div class="hero-art">🎮</div>
+  </section>
+
+  <section id="games">
+    <div class="section-head"><div><h2>ゲームを見つけよう</h2><p>気になるゲームを選んでプレイ！</p></div></div>
+    <div class="tools">
+      <input id="search" class="search" placeholder="🔍 ゲームを検索..." oninput="renderGames()">
+      <button class="chip active" data-cat="すべて" onclick="setCategory('すべて',this)">すべて</button>
+      <button class="chip" data-cat="アクション" onclick="setCategory('アクション',this)">⚔️ アクション</button>
+      <button class="chip" data-cat="パズル" onclick="setCategory('パズル',this)">🧩 パズル</button>
+      <button class="chip" data-cat="カジュアル" onclick="setCategory('カジュアル',this)">🎈 カジュアル</button>
+    </div>
+    <div class="grid" id="gameGrid"></div>
+    <div class="empty" id="empty">ゲームが見つかりませんでした。</div>
+  </section>
+  <div class="footer" id="about">Remino+　|　PLAY YOUR WORLD<br><br>これはRemino+の開発初期版です。</div>
+</main>
+
+<div class="modal" id="modal" onclick="if(event.target===this)closeGame()">
+ <div class="modal-box"><button class="close" onclick="closeGame()">×</button><h2 id="modalTitle">ゲーム</h2><div class="muted" id="modalDesc"></div><div class="game-area" id="gameArea"></div></div>
+</div>
+<script>
+const games=[
+ {id:'tap',name:'タップマスター',cat:'カジュアル',emoji:'⚡',bg:'linear-gradient(135deg,#f5a742,#e85d75)',desc:'10秒間でどれだけタップできるか挑戦！',players:'ひとりで遊べる'},
+ {id:'memory',name:'絵合わせチャレンジ',cat:'パズル',emoji:'🧠',bg:'linear-gradient(135deg,#4279cb,#8b65db)',desc:'同じ絵文字のペアを見つけよう！',players:'ひとりで遊べる'},
+ {id:'dodge',name:'よけろ！ブロック',cat:'アクション',emoji:'🟦',bg:'linear-gradient(135deg,#25a99a,#2867b9)',desc:'落ちてくるブロックをよけ続けよう！',players:'ひとりで遊べる'},
+ {id:'coming1',name:'ワールドレース',cat:'アクション',emoji:'🏎️',bg:'linear-gradient(135deg,#e65a47,#9a4cb6)',desc:'コースを走り抜けるレースゲーム。',players:'開発予定',soon:true},
+ {id:'coming2',name:'ブロックビルダー',cat:'カジュアル',emoji:'🧱',bg:'linear-gradient(135deg,#35a66c,#2679a8)',desc:'自由にブロックを組み立てよう。',players:'開発予定',soon:true},
+ {id:'coming3',name:'ミステリー脱出',cat:'パズル',emoji:'🗝️',bg:'linear-gradient(135deg,#554b9c,#242b51)',desc:'謎を解いて部屋から脱出しよう。',players:'開発予定',soon:true}
+];
+let category='すべて',tapTimer=null,tapCount=0,memFirst=null,memLock=false,memMatched=0;
+function renderGames(){
+ const q=document.getElementById('search').value.trim().toLowerCase();
+ const list=games.filter(g=>(category==='すべて'||g.cat===category)&&(g.name.toLowerCase().includes(q)||g.desc.toLowerCase().includes(q)));
+ document.getElementById('gameGrid').innerHTML=list.map(g=>`<article class="game" onclick="openGame('${g.id}')"><div class="thumb" style="background:${g.bg}"><small>${g.soon?'COMING SOON':g.cat}</small>${g.emoji}</div><div class="game-info"><h3>${g.name}</h3><p>${g.desc}</p><div class="game-bottom"><span>👥 ${g.players}</span><button class="play">${g.soon?'準備中':'プレイ　→'}</button></div></div></article>`).join('');
+ document.getElementById('empty').style.display=list.length?'none':'block';
+}
+function setCategory(c,el){category=c;document.querySelectorAll('.chip').forEach(x=>x.classList.remove('active'));el.classList.add('active');renderGames()}
+function openGame(id){
+ const g=games.find(x=>x.id===id);if(!g||g.soon)return;
+ document.getElementById('modalTitle').textContent=g.name;document.getElementById('modalDesc').textContent=g.desc;
+ document.getElementById('modal').classList.add('show');
+ if(id==='tap')startTap();if(id==='memory')startMemory();if(id==='dodge')startDodge();
+}
+function closeGame(){document.getElementById('modal').classList.remove('show');clearInterval(tapTimer);tapTimer=null}
+function startTap(){
+ clearInterval(tapTimer);tapCount=0;let left=10;
+ const area=document.getElementById('gameArea');
+ area.innerHTML=`<div><div class="muted">残り時間 <b id="time">10</b> 秒</div><div class="big-number" id="score">0</div><button class="action" id="tapButton">タップ！</button><div class="muted" id="tapMsg">スタートを押して挑戦！</div></div>`;
+ document.getElementById('tapButton').onclick=()=>{if(!tapTimer){document.getElementById('tapMsg').textContent='タップしまくろう！';tapTimer=setInterval(()=>{left--;document.getElementById('time').textContent=left;if(left<=0){clearInterval(tapTimer);tapTimer=null;document.getElementById('tapButton').disabled=true;document.getElementById('tapMsg').textContent='終了！ '+tapCount+' 回タップできた！';}},1000)}else{tapCount++;document.getElementById('score').textContent=tapCount}};
+}
+function startMemory(){
+ clearInterval(tapTimer);memFirst=null;memLock=false;memMatched=0;
+ const icons=['🍎','🚀','🐱','⭐','🍎','🚀','🐱','⭐'].sort(()=>Math.random()-.5);
+ const area=document.getElementById('gameArea');
+ area.innerHTML=`<div><div class="muted" id="memMsg">同じ絵文字を2つ選ぼう！</div><div class="tile-row" id="tiles"></div></div>`;
+ icons.forEach((v,i)=>{const b=document.createElement('button');b.className='tile';b.textContent='？';b.dataset.value=v;b.dataset.index=i;b.onclick=()=>{if(memLock||b.textContent!=='？')return;b.textContent=v;if(!memFirst){memFirst=b;return}memLock=true;if(memFirst.dataset.value===v){memMatched++;memFirst.disabled=true;b.disabled=true;memFirst=null;memLock=false;if(memMatched===4)document.getElementById('memMsg').textContent='クリア！全ペア発見！ 🎉'}else{const first=memFirst;setTimeout(()=>{first.textContent='？';b.textContent='？';memFirst=null;memLock=false},750)}};document.getElementById('tiles').appendChild(b)});
+}
+function startDodge(){
+ clearInterval(tapTimer);let score=0,ended=false;
+ const area=document.getElementById('gameArea');
+ area.innerHTML=`<div><div class="muted">左右のボタンでブロックをよけよう！</div><div class="big-number" id="dodgeScore">0</div><div id="lane" style="font-size:35px;letter-spacing:13px;margin:12px">⬜　　⬜　　⬜</div><div id="obstacle" style="font-size:25px;height:35px">　　🟥</div><button class="action" id="left">← 左</button><button class="action" id="right">右 →</button><div class="muted" id="dodgeMsg">左右に移動して障害物をよけよう！</div></div>`;
+ let pos=1,obs=Math.floor(Math.random()*3);
+ const draw=()=>{document.getElementById('lane').textContent=['⬜','⬜','⬜'].map((x,i)=>i===pos?'🟩':x).join('　');document.getElementById('obstacle').textContent=['　','　　','　　　'][obs]+'🟥'};
+ document.getElementById('left').onclick=()=>{if(!ended)pos=Math.max(0,pos-1);draw()};
+ document.getElementById('right').onclick=()=>{if(!ended)pos=Math.min(2,pos+1);draw()};
+ tapTimer=setInterval(()=>{if(ended)return;score++;document.getElementById('dodgeScore').textContent=score;obs=Math.floor(Math.random()*3);if(obs===pos){ended=true;clearInterval(tapTimer);tapTimer=null;document.getElementById('dodgeMsg').textContent='ゲームオーバー！ スコア '+score+' 点';}draw()},900);draw();
+}
+function showProfile(){document.getElementById('modalTitle').textContent='マイページ';document.getElementById('modalDesc').textContent='プレイヤー情報';document.getElementById('gameArea').innerHTML='<div><div style="font-size:48px">👤</div><h3>ゲストプレイヤー</h3><p class="muted">ログイン・プロフィール機能は今後追加予定です。</p></div>';document.getElementById('modal').classList.add('show')}
+renderGames();
+</script>
+</body>
+</html>'''
+
+path = Path("/mnt/data/index.html")
+path.write_text(html, encoding="utf-8")
+print(f"作成しました: {path} ({path.stat().st_size:,} bytes)")
