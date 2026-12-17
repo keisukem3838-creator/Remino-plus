@@ -89,7 +89,7 @@ const games=[
  {id:'worldrace',name:'ワールドレース',cat:'アクション',emoji:'🏎️',bg:'linear-gradient(135deg,#e65a47,#9a4cb6)',desc:'ライバルを追い抜いて1位を目指す3Dカートレース！',players:'ひとりで遊べる'},
  {id:'survival',name:'サバイバル襲撃',cat:'アクション',emoji:'🔫',bg:'linear-gradient(135deg,#152b52,#147f91)',desc:'敵の襲撃を生き延びろ！アイテムと必殺技で戦うサバイバル。',players:'ひとりで遊べる'},
  {id:'coming2',name:'ブロックビルダー',cat:'カジュアル',emoji:'🧱',bg:'linear-gradient(135deg,#35a66c,#2679a8)',desc:'自由にブロックを組み立てよう。',players:'開発予定',soon:true},
- {id:'coming3',name:'ミステリー脱出',cat:'パズル',emoji:'🗝️',bg:'linear-gradient(135deg,#554b9c,#242b51)',desc:'謎を解いて部屋から脱出しよう。',players:'開発予定',soon:true}
+ {id:'mystery',name:'ミステリー脱出',cat:'パズル',emoji:'🗝️',bg:'linear-gradient(135deg,#554b9c,#242b51)',desc:'3つの謎を解いて不思議な部屋から脱出しよう！',players:'ひとりで遊べる'}
 ];
 let category='すべて',tapTimer=null,tapCount=0,memFirst=null,memLock=false,memMatched=0;
 function renderGames(){
@@ -107,7 +107,7 @@ function openGame(id){
  const g=games.find(x=>x.id===id);if(!g||g.soon)return;
  document.getElementById('modalTitle').textContent=g.name;document.getElementById('modalDesc').textContent=g.desc;
  document.getElementById('modal').classList.add('show');
- if(id==='tap')startTap();if(id==='memory')startMemory();if(id==='dodge')startDodge();
+ if(id==='tap')startTap();if(id==='memory')startMemory();if(id==='dodge')startDodge();if(id==='mystery')startMystery();
 }
 function closeGame(){document.getElementById('modal').classList.remove('show');clearInterval(tapTimer);tapTimer=null}
 function startTap(){
@@ -132,6 +132,27 @@ function startDodge(){
  document.getElementById('left').onclick=()=>{if(!ended)pos=Math.max(0,pos-1);draw()};
  document.getElementById('right').onclick=()=>{if(!ended)pos=Math.min(2,pos+1);draw()};
  tapTimer=setInterval(()=>{if(ended)return;score++;document.getElementById('dodgeScore').textContent=score;obs=Math.floor(Math.random()*3);if(obs===pos){ended=true;clearInterval(tapTimer);tapTimer=null;document.getElementById('dodgeMsg').textContent='ゲームオーバー！ スコア '+score+' 点';}draw()},900);draw();
+}
+function startMystery(){
+ clearInterval(tapTimer);
+ const area=document.getElementById('gameArea');
+ let stage=0;
+ const puzzles=[
+  {title:'第1の謎：本棚',story:'机の日記に「青、赤、黄の順に本を見よ」と書かれている。背表紙の数字を順番に並べよう。',clue:'青＝4　赤＝2　黄＝1',choices:['421','241','412'],answer:'421',success:'本棚の奥から小さな鍵を見つけた！'},
+  {title:'第2の謎：絵画',story:'日記の続きには「太陽が沈む方角に、次の手がかりがある」とある。',clue:'太陽が沈む方角はどっち？',choices:['東の絵','西の絵','北の絵'],answer:'西の絵',success:'西の絵の裏に、最後の暗号があった！'},
+  {title:'第3の謎：出口',story:'暗号メモには「星、月、太陽の順に数字を読め」とある。',clue:'星＝5　月＝2　太陽＝1',choices:['251','521','512'],answer:'521',success:'カチッ！扉が開いた！脱出成功！'}
+ ];
+ function draw(message=''){
+  if(stage>=puzzles.length){
+   area.innerHTML='<div style="width:100%"><div style="font-size:64px">🎉</div><h2>脱出成功！</h2><p>すべての謎を解いて部屋から脱出した！</p><button class="action" id="mysteryAgain">もう一度遊ぶ</button></div>';
+   document.getElementById('mysteryAgain').onclick=()=>{stage=0;draw()};return;
+  }
+  const p=puzzles[stage];
+  area.innerHTML='<div style="width:100%;max-width:430px"><div class="muted">進行度 '+(stage+1)+' / 3</div><h3>'+p.title+'</h3><p>'+p.story+'</p><div style="padding:13px;margin:12px 0;border:1px solid #ffffff25;border-radius:12px;background:#ffffff0b"><b>手がかり</b><br>'+p.clue+'</div><div class="tile-row" id="mysteryChoices"></div><div class="muted" id="mysteryMsg" style="margin-top:12px;min-height:24px">'+message+'</div></div>';
+  const choices=document.getElementById('mysteryChoices');
+  p.choices.forEach(choice=>{const b=document.createElement('button');b.className='action';b.textContent=choice;b.onclick=()=>{if(choice===p.answer){stage++;draw(p.success)}else{document.getElementById('mysteryMsg').textContent='違うみたい。手がかりをもう一度確認しよう！'}};choices.appendChild(b)});
+ }
+ draw();
 }
 function getPlayerName(){return localStorage.getItem('reminoPlayerName')||'ゲストプレイヤー'}
 function showProfile(){document.getElementById('modalTitle').textContent='マイページ';document.getElementById('modalDesc').textContent='プレイヤー情報';document.getElementById('gameArea').innerHTML='<div style="width:100%;max-width:340px"><div style="font-size:48px">👤</div><h3>'+escapePlayerName(getPlayerName())+'</h3><p class="muted">プレイヤー名を変更できます。</p><input id="playerNameInput" maxlength="16" placeholder="新しい名前" value="'+escapePlayerName(getPlayerName()==='ゲストプレイヤー'?'':getPlayerName())+'" style="width:100%;padding:12px;border-radius:10px;border:1px solid #454b68;background:#0d1020;color:white;margin:8px 0"><button class="action" onclick="savePlayerName()">名前を保存</button><div class="muted" id="nameMessage">最大16文字</div></div>';document.getElementById('modal').classList.add('show')}
