@@ -1641,8 +1641,13 @@ function FightingGameWidget() {
           });
           await room.subscribe();
           state.active = true;
-          await queue.unsubscribe();
-          state.queue = null;
+          // Keep queue presence briefly so the other player can detect this match too.
+          state.queueReleaseTimer = setTimeout(async () => {
+            if (state.queue === queue) {
+              await queue.unsubscribe();
+              state.queue = null;
+            }
+          }, 5000);
           setOnlineStatus("オンライン対戦中！");
           showReminoVersusScreen(opponentName, ({ button }) => {
             state.ready = true;
