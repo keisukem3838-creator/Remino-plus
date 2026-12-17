@@ -2639,7 +2639,7 @@ function FightingGameWidget() {
                 ] }),
                 [
                   { label: (typeof localStorage !== "undefined" ? (localStorage.getItem("reminoPlayerName") || "プレイヤー") : "プレイヤー"), fighter: p, cx: svgW * 0.27, accent: "#2563eb" },
-                  { label: "CPU", fighter: c, cx: svgW * 0.73, accent: "#e11d48" }
+                  { label: onlineRef.current.active ? "オンライン相手" : "CPU", fighter: c, cx: svgW * 0.73, accent: "#e11d48" }
                 ].map((hud, idx) => {
                   const cardW = Math.min(182, svgW * 0.42);
                   const cardH = 66;
