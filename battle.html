@@ -1583,8 +1583,8 @@ function FightingGameWidget() {
   const startOnlineMatch = useCallback(async (roomCode) => {
     const state = onlineRef.current;
     if (state.active || state.queue) return;
-    roomCode = String(roomCode || "").replace(/\\D/g, "").slice(0, 6);
-    if (!/^\\d{6}$/.test(roomCode)) { setOnlineStatus("6桁の部屋番号を入力してください"); return; }
+    roomCode = String(roomCode || "").replace(/\D/g, "").slice(0, 6);
+    if (!/^\d{6}$/.test(roomCode)) { setOnlineStatus("6桁の部屋番号を入力してください"); return; }
     setOnlineStatus("部屋 " + roomCode + " に接続中…");
     try {
       const client = createClient("https://ylucevhihdusujdnnqfe.supabase.co", "sb_publishable_hON940t93SKBeLneDrXIJw_u9TFHS87");
