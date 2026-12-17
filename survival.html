@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>サバイバル襲撃 | Remino+</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#090d19;color:#e9f5ff;font:15px system-ui,sans-serif;display:grid;place-items:center;padding:16px}main{width:min(94vw,900px)}h1{color:#72f6ff;letter-spacing:.1em;margin:0 0 8px}p{color:#b9c9df}canvas{display:block;width:100%;background:#10182c;border:1px solid #4eeaff;border-radius:12px;box-shadow:0 0 28px #00d9ff44;touch-action:none}.bar{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:10px 0}.bar b{color:#fff}.back{color:#72f6ff;text-decoration:none}.help{font-size:13px;color:#aabbd2}
+</style></head><body><main><a class="back" href="index.html">← Remino+に戻る</a><h1>サバイバル襲撃</h1><div class="bar"><b id="stats">HP 100　撃破 0　Lv 1</b><b id="ult">必殺技 0%</b></div><canvas id="game" width="800" height="520"></canvas><p class="help">WASD／矢印キー：移動　｜　マウスクリック：攻撃　｜　Q：必殺技　｜　スマホ：画面をドラッグで移動・タップで攻撃</p><p class="help">アイテム：＋回復　Sスピード　Bバリア　A攻撃力アップ</p></main>
+<script>
+const canvas=document.querySelector("#game"),ctx=canvas.getContext("2d");
+const walls=[{x:170,y:150,w:100,h:36},{x:520,y:100,w:42,h:110},{x:300,y:370,w:130,h:35},{x:640,y:350,w:50,h:75}];
+const keys=new Set(),mouse={x:400,y:260,down:false};
+const player={x:400,y:260,r:16,hp:100,ult:0,cooldown:0,speedUntil:0,shieldUntil:0,powerUntil:0};
+let enemies=[],bullets=[],items=[],score=0,frame=0,ended=false,last=0;
+function blocked(x,y,r=0){return walls.some(w=>x+r>w.x&&x-r<w.x+w.w&&y+r>w.y&&y-r<w.y+w.h)}
+function circle(o,color){ctx.fillStyle=color;ctx.beginPath();ctx.arc(o.x,o.y,o.r,0,Math.PI*2);ctx.fill()}
+function spawnEnemy(){const side=Math.floor(Math.random()*4);let x=side===0?20:side===1?780:40+Math.random()*720,y=side===2?20:side===3?500:40+Math.random()*440;if(blocked(x,y,18)){x=40+Math.random()*720;y=40+Math.random()*440}const level=1+Math.floor(score/5);enemies.push({x,y,r:16,hp:2+level,maxHp:2+level,speed:.55+Math.min(level*.07,1.3),cooldown:70+Math.random()*50})}
+function shoot(x,y,a,damage,speed,team){bullets.push({x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,damage,team,r:5,life:80})}
+function newItem(){const types=["heal","speed","shield","power"];let x,y,n=0;do{x=35+Math.random()*730;y=35+Math.random()*450;n++}while(blocked(x,y,16)&&n<30);items.push({x,y,type:types[Math.floor(Math.random()*types.length)]})}
+addEventListener("keydown",e=>{const k=e.key.toLowerCase();keys.add(k);if(k==="q"&&!e.repeat)ultimate()});
+addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));
+function point(e){const r=canvas.getBoundingClientRect();mouse.x=(e.clientX-r.left)*canvas.width/r.width;mouse.y=(e.clientY-r.top)*canvas.height/r.height}
+canvas.addEventListener("pointermove",e=>{point(e);if(e.pointerType!=="mouse"&&e.buttons){mouse.down=true;player.targetX=mouse.x;player.targetY=mouse.y}});
+canvas.addEventListener("pointerdown",e=>{point(e);mouse.down=true;if(e.pointerType!=="mouse"){player.targetX=mouse.x;player.targetY=mouse.y}});
+addEventListener("pointerup",()=>mouse.down=false);
+function ultimate(){if(ended||player.ult<100)return;player.ult=0;player.shieldUntil=Date.now()+1500;for(let i=0;i<12;i++)shoot(player.x,player.y,Math.PI*2*i/12,3,8,"player")}
+function update(){if(ended)return;frame++;const now=Date.now();if(frame%90===1)spawnEnemy();if(frame%360===0&&items.length<5)newItem();
+let dx=Number(keys.has("d")||keys.has("arrowright"))-Number(keys.has("a")||keys.has("arrowleft")),dy=Number(keys.has("s")||keys.has("arrowdown"))-Number(keys.has("w")||keys.has("arrowup"));
+if(player.targetX!==undefined&&Math.hypot(player.targetX-player.x,player.targetY-player.y)>8){const a=Math.atan2(player.targetY-player.y,player.targetX-player.x);dx=Math.cos(a);dy=Math.sin(a)}const len=Math.hypot(dx,dy)||1,speed=now<player.speedUntil?5:3.2,nx=Math.max(16,Math.min(784,player.x+dx/len*speed)),ny=Math.max(16,Math.min(504,player.y+dy/len*speed));if(!blocked(nx,player.y,player.r))player.x=nx;if(!blocked(player.x,ny,player.r))player.y=ny;
+if(player.cooldown>0)player.cooldown--;if(mouse.down&&player.cooldown===0){const a=Math.atan2(mouse.y-player.y,mouse.x-player.x);shoot(player.x,player.y,a,now<player.powerUntil?2:1,9,"player");player.cooldown=14}
+enemies.forEach(e=>{const a=Math.atan2(player.y-e.y,player.x-e.x),ex=e.x+Math.cos(a)*e.speed,ey=e.y+Math.sin(a)*e.speed;if(!blocked(ex,e.y,e.r))e.x=ex;if(!blocked(e.x,ey,e.r))e.y=ey;if(--e.cooldown<=0){shoot(e.x,e.y,a,12,3.2,"enemy");e.cooldown=Math.max(30,90-score)}if(Math.hypot(e.x-player.x,e.y-player.y)<e.r+player.r&&now>player.shieldUntil)player.hp-=.12});
+bullets=bullets.filter(b=>{const nx=b.x+b.vx,ny=b.y+b.vy;if(blocked(nx,ny,b.r))return false;b.x=nx;b.y=ny;b.life--;if(b.team==="player"){const e=enemies.find(e=>e.hp>0&&Math.hypot(e.x-b.x,e.y-b.y)<e.r+b.r);if(e){e.hp-=b.damage;player.ult=Math.min(100,player.ult+8);if(e.hp<=0)score++;return false}}else if(Math.hypot(player.x-b.x,player.y-b.y)<player.r+b.r){if(now>player.shieldUntil)player.hp-=b.damage;return false}return b.life>0&&b.x>=0&&b.x<=800&&b.y>=0&&b.y<=520});enemies=enemies.filter(e=>e.hp>0);
+const i=items.findIndex(v=>Math.hypot(v.x-player.x,v.y-player.y)<28);if(i!==-1){const item=items.splice(i,1)[0];if(item.type==="heal")player.hp=Math.min(100,player.hp+35);if(item.type==="speed")player.speedUntil=now+7000;if(item.type==="shield")player.shieldUntil=now+5000;if(item.type==="power")player.powerUntil=now+7000}
+if(player.hp<=0){player.hp=0;ended=true}}
+function draw(){update();ctx.clearRect(0,0,800,520);ctx.fillStyle="#10182c";ctx.fillRect(0,0,800,520);ctx.strokeStyle="#263858";for(let x=0;x<=800;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,520);ctx.stroke()}for(let y=0;y<=520;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(800,y);ctx.stroke()}
+walls.forEach(w=>{ctx.fillStyle="#1d3852";ctx.fillRect(w.x,w.y,w.w,w.h);ctx.strokeStyle="#55edff";ctx.strokeRect(w.x,w.y,w.w,w.h)});
+const styles={heal:["+","#4dff88"],speed:["S","#ffe66d"],shield:["B","#54dfff"],power:["A","#ff70dd"]};items.forEach(item=>{const [label,color]=styles[item.type];circle({x:item.x,y:item.y,r:13},color);ctx.fillStyle="#10182c";ctx.font="bold 15px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(label,item.x,item.y)});
+bullets.forEach(b=>circle(b,b.team==="player"?"#ffe66d":"#bb7bff"));enemies.forEach(e=>{circle(e,"#f25b68");ctx.fillStyle="#222";ctx.fillRect(e.x-17,e.y-25,34,4);ctx.fillStyle="#ffe66d";ctx.fillRect(e.x-17,e.y-25,34*Math.max(0,e.hp/e.maxHp),4)});
+circle(player,"#4bc5ff");if(Date.now()<player.shieldUntil){ctx.beginPath();ctx.arc(player.x,player.y,24,0,Math.PI*2);ctx.strokeStyle="#54dfff";ctx.lineWidth=3;ctx.stroke()}
+document.querySelector("#stats").textContent=`HP ${Math.ceil(player.hp)}　撃破 ${score}　Lv ${1+Math.floor(score/5)}`;document.querySelector("#ult").textContent=`必殺技 ${Math.floor(player.ult)}%`;
+if(ended){ctx.fillStyle="rgba(0,0,0,.75)";ctx.fillRect(0,0,800,520);ctx.fillStyle="white";ctx.textAlign="center";ctx.font="36px system-ui";ctx.fillText("ゲームオーバー",400,240);ctx.font="20px system-ui";ctx.fillText(`撃破数：${score}`,400,278);ctx.font="16px system-ui";ctx.fillText("再読み込みで再挑戦",400,310)}
+requestAnimationFrame(draw)}draw();
+</script></body></html>
