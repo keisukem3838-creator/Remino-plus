@@ -2161,8 +2161,8 @@ function FightingGameWidget() {
         }
       }
       renderAccumulatorRef.current += dt;
-      if (renderAccumulatorRef.current >= 1 / 15) {
-        renderAccumulatorRef.current %= 1 / 15;
+      if (renderAccumulatorRef.current >= 1 / 24) {
+        renderAccumulatorRef.current %= 1 / 24;
         setFrameTick((t) => t + 1);
       }
       frameId = requestAnimationFrame(tick);
