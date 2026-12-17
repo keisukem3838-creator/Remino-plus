@@ -1606,32 +1606,34 @@ function FightingGameWidget() {
           const room = client.channel(roomId, { config: { broadcast: { self: false } } });
           state.room = room;
           room.on("broadcast", { event: "input" }, ({ payload }) => { if (payload?.id !== id) state.remote = payload.input || state.remote; });
+          const startOnlineCountdown = (startAt) => {
+            if (state.countdownStarted) return;
+            state.countdownStarted = true;
+            const button = document.querySelector("#remino-versus-start");
+            const overlay = document.querySelector("#remino-versus-overlay");
+            const tick = () => {
+              const left = Math.max(0, Math.ceil((startAt - Date.now()) / 1000));
+              if (button) button.textContent = left > 0 ? String(left) : "FIGHT!";
+              if (left <= 0) {
+                clearInterval(state.countdownInterval);
+                overlay?.remove();
+                resetMatch(true);
+                setIsPlaying(true);
+                setOnlineStatus("オンライン対戦中！");
+              }
+            };
+            tick();
+            state.countdownInterval = setInterval(tick, 100);
+          };
           room.on("broadcast", { event: "ready" }, ({ payload }) => {
             if (payload?.id === opponentId && state.ready && id < opponentId && !state.countdownStarted) {
-              state.countdownStarted = true;
-              room.send({ type: "broadcast", event: "countdown", payload: { id, startAt: Date.now() + 6000 } });
+              const startAt = Date.now() + 6000;
+              room.send({ type: "broadcast", event: "countdown", payload: { id, startAt } });
+              startOnlineCountdown(startAt);
             }
           });
           room.on("broadcast", { event: "countdown" }, ({ payload }) => {
-            if (payload?.id === opponentId && !state.countdownStarted) {
-              state.countdownStarted = true;
-              const button = document.querySelector("#remino-versus-start");
-              const overlay = document.querySelector("#remino-versus-overlay");
-              const startAt = payload.startAt;
-              const tick = () => {
-                const left = Math.max(0, Math.ceil((startAt - Date.now()) / 1000));
-                if (button) button.textContent = left > 0 ? String(left) : "FIGHT!";
-                if (left <= 0) {
-                  clearInterval(state.countdownInterval);
-                  overlay?.remove();
-                  resetMatch(true);
-                  setIsPlaying(true);
-                  setOnlineStatus("オンライン対戦中！");
-                }
-              };
-              tick();
-              state.countdownInterval = setInterval(tick, 100);
-            }
+            if (payload?.id === opponentId) startOnlineCountdown(payload.startAt);
           });
           room.on("broadcast", { event: "action" }, ({ payload }) => {
             if (payload?.id !== id) {
@@ -1639,7 +1641,15 @@ function FightingGameWidget() {
               if (["slash","smash","special"].includes(payload.action)) triggerAttack("cpu", payload.action);
             }
           });
-          await room.subscribe();
+          await new Promise((resolve, reject) => {
+            const timeout = setTimeout(() => reject(new Error("対戦ルーム接続タイムアウト")), 10000);
+            room.subscribe((status) => {
+              if (status === "SUBSCRIBED") { clearTimeout(timeout); resolve(); }
+              else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+                clearTimeout(timeout); reject(new Error("対戦ルーム接続失敗: " + status));
+              }
+            });
+          });
           state.active = true;
           // Keep queue presence briefly so the other player can detect this match too.
           state.queueReleaseTimer = setTimeout(async () => {
