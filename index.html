@@ -88,6 +88,7 @@ const games=[
  {id:'dodge',name:'よけろ！ブロック',cat:'アクション',emoji:'🟦',bg:'linear-gradient(135deg,#25a99a,#2867b9)',desc:'落ちてくるブロックをよけ続けよう！',players:'ひとりで遊べる'},
  {id:'worldrace',name:'ワールドレース',cat:'アクション',emoji:'🏎️',bg:'linear-gradient(135deg,#e65a47,#9a4cb6)',desc:'ライバルを追い抜いて1位を目指す3Dカートレース！',players:'ひとりで遊べる'},
  {id:'survival',name:'サバイバル襲撃',cat:'アクション',emoji:'🔫',bg:'linear-gradient(135deg,#152b52,#147f91)',desc:'敵の襲撃を生き延びろ！アイテムと必殺技で戦うサバイバル。',players:'ひとりで遊べる'},
+ {id:'defense',name:'接近防衛シューティング',cat:'アクション',emoji:'🎯',bg:'linear-gradient(135deg,#263449,#a43f3f)',desc:'迫りくる敵を撃退し、接近限界ラインを守り抜け！',players:'ひとりで遊べる'},
  {id:'coming2',name:'ブロックビルダー',cat:'カジュアル',emoji:'🧱',bg:'linear-gradient(135deg,#35a66c,#2679a8)',desc:'自由にブロックを組み立てよう。',players:'開発予定',soon:true},
  {id:'mystery',name:'ミステリー脱出',cat:'パズル',emoji:'🗝️',bg:'linear-gradient(135deg,#554b9c,#242b51)',desc:'3つの謎を解いて不思議な部屋から脱出しよう！',players:'ひとりで遊べる'}
 ];
@@ -104,6 +105,7 @@ function openGame(id){
  if(id==='bedwars'){window.location.href='bedwars.html';return;}
  if(id==='worldrace'){window.location.href='worldrace.html';return;}
  if(id==='survival'){window.location.href='survival.html';return;}
+ if(id==='defense'){window.location.href='defense.html';return;}
  const g=games.find(x=>x.id===id);if(!g||g.soon)return;
  document.getElementById('modalTitle').textContent=g.name;document.getElementById('modalDesc').textContent=g.desc;
  document.getElementById('modal').classList.add('show');
