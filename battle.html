@@ -1578,10 +1578,6 @@ function FightingGameWidget() {
       const queue = client.channel("battle-arena-queue", { config: { presence: { key: id } } });
       state.queue = queue;
       let paired = false;
-      await queue.subscribe(async (status) => {
-        if (status !== "SUBSCRIBED") return;
-        await queue.track({ joinedAt: Date.now() });
-      });
       const tryPair = async () => {
         if (paired || !state.queue) return;
         const all = Object.keys(queue.presenceState()).sort();
@@ -1610,6 +1606,14 @@ function FightingGameWidget() {
         }
       };
       queue.on("presence", { event: "sync" }, tryPair);
+      queue.subscribe(async (status) => {
+        if (status === "SUBSCRIBED") {
+          await queue.track({ joinedAt: Date.now() });
+          await tryPair();
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          setOnlineStatus("接続エラー: " + status);
+        }
+      });
       await tryPair();
       state.matchTimer = setTimeout(async () => {
         if (paired) return;
