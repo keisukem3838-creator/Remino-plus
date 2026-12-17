@@ -1350,7 +1350,7 @@ function App() {
   return /* @__PURE__ */ jsx(ErrorBoundary, { FallbackComponent, children: /* @__PURE__ */ jsx(FightingGameWidget, {}) });
 }
 
-function showReminoVersusScreen(opponentName, onStart) {
+function showReminoVersusScreen(opponentName, onStart, isOnline = false) {
   if (typeof document === "undefined") return onStart?.();
   document.getElementById("remino-versus-overlay")?.remove();
   const playerName = (localStorage.getItem("reminoPlayerName") || "プレイヤー").trim().slice(0, 18);
@@ -1359,7 +1359,8 @@ function showReminoVersusScreen(opponentName, onStart) {
   overlay.style.cssText = "position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(2,6,23,.94);font-family:system-ui,sans-serif;";
   overlay.innerHTML = '<div style="width:min(760px,100%);border:2px solid #64748b;border-radius:18px;overflow:hidden;background:#0f172a;box-shadow:0 20px 80px #000b"><div style="display:flex;min-height:230px"><div style="position:relative;flex:1;display:flex;align-items:flex-end;justify-content:center;padding:20px 12px;background:linear-gradient(145deg,#1d4ed8,#0f172a 78%);"><div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 35%,#60a5fa66,transparent 55%)"></div><div style="position:relative;text-align:center;color:white;text-shadow:0 3px 10px #000"><div style="font-size:12px;letter-spacing:3px;color:#bfdbfe">1P</div><div style="font-size:clamp(22px,5vw,42px);font-weight:1000;overflow-wrap:anywhere">' + playerName.replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])) + '</div></div></div><div style="display:flex;align-items:center;justify-content:center;padding:0 8px;background:#020617;color:white;font-size:clamp(28px,7vw,54px);font-weight:1000;font-style:italic">VS</div><div style="position:relative;flex:1;display:flex;align-items:flex-end;justify-content:center;padding:20px 12px;background:linear-gradient(145deg,#be123c,#0f172a 78%);"><div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 35%,#fb718566,transparent 55%)"></div><div style="position:relative;text-align:center;color:white;text-shadow:0 3px 10px #000"><div style="font-size:12px;letter-spacing:3px;color:#fecdd3">2P</div><div style="font-size:clamp(22px,5vw,42px);font-weight:1000;overflow-wrap:anywhere">' + String(opponentName || "CPU").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])) + '</div></div></div></div><div style="padding:18px;text-align:center;background:#020617"><div style="color:#cbd5e1;font-size:13px;letter-spacing:4px;margin-bottom:12px">READY TO FIGHT</div><button id="remino-versus-start" style="border:0;border-radius:999px;padding:13px 42px;background:linear-gradient(90deg,#2563eb,#7c3aed);color:white;font-size:17px;font-weight:900;cursor:pointer">バトル開始！</button></div></div>';
   document.body.appendChild(overlay);
-  overlay.querySelector("#remino-versus-start").onclick = () => { overlay.remove(); onStart?.(); };
+  overlay.querySelector("#remino-versus-start").textContent = isOnline ? "準備OK！" : "バトル開始！";
+  overlay.querySelector("#remino-versus-start").onclick = () => { onStart?.({ overlay, button: overlay.querySelector("#remino-versus-start") }); };
 }
 
 function FightingGameWidget() {
@@ -1369,7 +1370,7 @@ function FightingGameWidget() {
   const [stage, setStage] = useState("grass");
   const [playerWeapon, setPlayerWeapon] = useState("sword");
   const [onlineStatus, setOnlineStatus] = useState("");
-  const onlineRef = useRef({ client: null, queue: null, room: null, id: "", remote: { left:false,right:false,down:false,shield:false }, active:false, roomId:"" });
+  const onlineRef = useRef({ client: null, queue: null, room: null, id: "", remote: { left:false,right:false,down:false,shield:false }, active:false, roomId:"", ready:false, countdownStarted:false, countdownInterval:null });
 
   const [isPlaying, setIsPlaying] = useState(
     () => typeof window !== "undefined" ? !window.matchMedia("(prefers-reduced-motion: reduce)").matches : true
@@ -1605,6 +1606,33 @@ function FightingGameWidget() {
           const room = client.channel(roomId, { config: { broadcast: { self: false } } });
           state.room = room;
           room.on("broadcast", { event: "input" }, ({ payload }) => { if (payload?.id !== id) state.remote = payload.input || state.remote; });
+          room.on("broadcast", { event: "ready" }, ({ payload }) => {
+            if (payload?.id === opponentId && state.ready && id < opponentId && !state.countdownStarted) {
+              state.countdownStarted = true;
+              room.send({ type: "broadcast", event: "countdown", payload: { id, startAt: Date.now() + 6000 } });
+            }
+          });
+          room.on("broadcast", { event: "countdown" }, ({ payload }) => {
+            if (payload?.id === opponentId && !state.countdownStarted) {
+              state.countdownStarted = true;
+              const button = document.querySelector("#remino-versus-start");
+              const overlay = document.querySelector("#remino-versus-overlay");
+              const startAt = payload.startAt;
+              const tick = () => {
+                const left = Math.max(0, Math.ceil((startAt - Date.now()) / 1000));
+                if (button) button.textContent = left > 0 ? String(left) : "FIGHT!";
+                if (left <= 0) {
+                  clearInterval(state.countdownInterval);
+                  overlay?.remove();
+                  resetMatch(true);
+                  setIsPlaying(true);
+                  setOnlineStatus("オンライン対戦中！");
+                }
+              };
+              tick();
+              state.countdownInterval = setInterval(tick, 100);
+            }
+          });
           room.on("broadcast", { event: "action" }, ({ payload }) => {
             if (payload?.id !== id) {
               if (payload.action === "jump") triggerJump("cpu");
@@ -1616,7 +1644,12 @@ function FightingGameWidget() {
           await queue.unsubscribe();
           state.queue = null;
           setOnlineStatus("オンライン対戦中！");
-          showReminoVersusScreen(opponentName, () => { resetMatch(true); setIsPlaying(true); });
+          showReminoVersusScreen(opponentName, ({ button }) => {
+            state.ready = true;
+            button.disabled = true;
+            button.textContent = "相手の準備を待っています…";
+            room.send({ type: "broadcast", event: "ready", payload: { id } });
+          }, true);
         }
       };
       queue.on("presence", { event: "sync" }, tryPair);
@@ -1655,6 +1688,7 @@ function FightingGameWidget() {
   }, []);
   useEffect(() => () => {
     const state = onlineRef.current;
+    if (state.countdownInterval) clearInterval(state.countdownInterval);
     if (state.room) state.room.unsubscribe();
     if (state.queue) state.queue.unsubscribe();
   }, []);
@@ -1666,6 +1700,7 @@ function FightingGameWidget() {
       if (e.repeat) return;
       if (e.code === "Enter") {
         e.preventDefault();
+        if (onlineRef.current.active) return;
         quickStartMatch();
         return;
       }
@@ -2879,7 +2914,8 @@ function FightingGameWidget() {
                 Button,
                 {
                   variant: "outline",
-                  onClick: () => resetMatch(false),
+                  onClick: () => { if (!onlineRef.current.active) resetMatch(false); },
+                  disabled: !!onlineRef.current.active,
                   className: "shrink-0",
                   children: "リセット"
                 }
