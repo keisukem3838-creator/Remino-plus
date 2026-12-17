@@ -1381,6 +1381,7 @@ function FightingGameWidget() {
   const difficultyRef = useRef(difficulty);
   const playerWeaponRef = useRef(playerWeapon);
   const lastTimeRef = useRef(typeof performance !== "undefined" ? performance.now() : 0);
+  const renderAccumulatorRef = useRef(0);
   const keysRef = useRef({
     left: false,
     right: false,
@@ -2152,7 +2153,11 @@ function FightingGameWidget() {
           matchWinnerRef.current = p2.damagePct <= c2.damagePct ? "player" : "cpu";
         }
       }
-      setFrameTick((t) => t + 1);
+      renderAccumulatorRef.current += dt;
+      if (renderAccumulatorRef.current >= 1 / 30) {
+        renderAccumulatorRef.current %= 1 / 30;
+        setFrameTick((t) => t + 1);
+      }
       frameId = requestAnimationFrame(tick);
     };
     frameId = requestAnimationFrame(tick);
