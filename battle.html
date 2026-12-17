@@ -1709,6 +1709,10 @@ function FightingGameWidget() {
     }
   }, [quickStartMatch, resetMatch, triggerAttack, triggerJump]);
   useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get('room');
+    if (code && /^\\d{6}$/.test(code)) startOnlineMatch(code);
+  }, [startOnlineMatch]);
+  useEffect(() => {
     const timer = setInterval(() => {
       const state = onlineRef.current;
       if (state.active && state.room) {
