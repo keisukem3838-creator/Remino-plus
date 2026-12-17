@@ -1641,6 +1641,7 @@ function FightingGameWidget() {
           room.on("broadcast", { event: "countdown" }, ({ payload }) => {
             if (payload?.id === opponentId) startOnlineCountdown(payload.startAt);
           });
+          room.on("broadcast", { event: "hit" }, ({ payload }) => { if (payload?.id !== id) { state.pendingHits = state.pendingHits || []; state.pendingHits.push(payload); } });
           room.on("broadcast", { event: "action" }, ({ payload }) => {
             if (payload?.id !== id) {
               if (payload.action === "jump") triggerJump("cpu");
@@ -1806,6 +1807,7 @@ function FightingGameWidget() {
       });
     };
     const applyPlatformHit = (attacker, defender, damageGain, baseKb, kbGrowth, launchAngleDeg, isSmash) => {
+      if (onlineRef.current.active && attacker === playerRef.current && onlineRef.current.room) onlineRef.current.room.send({ type:"broadcast", event:"hit", payload:{ id:onlineRef.current.id, damageGain, baseKb, kbGrowth, launchAngleDeg, isSmash, facing:attacker.facing } });
       if (defender.invulnTimer > 0 || defender.respawnTimer > 0) return;
       const isShielding = defender.shieldHeld && defender.shieldHp > 5 && (defender.action === "idle" || defender.action === "walk" || defender.action === "shield");
       const contactX = (attacker.x + defender.x) / 2;
@@ -1842,6 +1844,7 @@ function FightingGameWidget() {
       const p2 = playerRef.current;
       const c2 = cpuRef.current;
       if (onlineRef.current.active && onlineRef.current.remoteState) Object.assign(c2, onlineRef.current.remoteState);
+      if (onlineRef.current.active && onlineRef.current.pendingHits?.length) { const hits = onlineRef.current.pendingHits.splice(0); for (const hit of hits) { const remoteAttacker = { facing: hit.facing || -1, comboCount: c2.comboCount || 0, x: c2.x, y: c2.y }; applyPlatformHit(remoteAttacker, p2, hit.damageGain, hit.baseKb, hit.kbGrowth, hit.launchAngleDeg, hit.isSmash); } }
       if (screenShakeRef.current > 0) {
         screenShakeRef.current = Math.max(0, screenShakeRef.current - dt);
       }
