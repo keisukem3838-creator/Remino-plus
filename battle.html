@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" dir="ltr"><head><meta data-sandbox-injected="" http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; connect-src https://fonts.gstatic.com https://www.gstatic.com; font-src https://fonts.gstatic.com data:; form-action 'none'; worker-src blob: https://*.scf.usercontent.goog; img-src data: https://encrypted-tbn0.gstatic.com https://encrypted-tbn1.gstatic.com https://encrypted-tbn2.gstatic.com https://encrypted-tbn3.gstatic.com https://lh3.googleusercontent.com/grass-cs/ https://lh3.googleusercontent.com/gps-cs-s/ https://lh3.googleusercontent.com/p/; media-src 'none'; object-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' https://www.gstatic.com https://widgetlibs.static.usercontent.goog https://*.scf.usercontent.goog; style-src 'unsafe-inline' 'unsafe-eval' https://fonts.googleapis.com https://www.gstatic.com/;"><meta data-sandbox-injected="" charset="UTF-8"><meta data-sandbox-injected="" name="viewport" content="width=device-width, initial-scale=1.0"><meta name="enable-onep-api" content="false"><script data-sandbox-injected="true">(function(){var g=Object.defineProperty,k=globalThis,l=function(a,b){if(b)a:{var c=k;a=a.split(".");for(var d=0;d<a.length-1;d++){var e=a[d];if(!(e in c))break a;c=c[e]}a=a[a.length-1];d=c[a];b=b(d);b!=d&&b!=null&&g(c,a,{configurable:!0,writable:!0,value:b})}};l("Promise.withResolvers",function(a){return a?a:function(){var b,c;return{promise:new Promise(function(d,e){b=d;c=e}),resolve:b,reject:c}}});var m=function(a){return typeof a==="object"&&a!==null&&"kind"in a&&typeof a.kind==="string"&&("payload"in a||a.kind==="___CROSS_FRAME_HANDSHAKE___")},n=class{constructor(){this.j=new Map}i(a){var b=a.data;if(m(b)){let c=b.payload;if(b=this.j.get(b.kind))(a=a.ports&&a.ports.length>0?a.ports:void 0)?b(c,a):b(c)}}sendMessage(a,b,c){if(!this.port)throw Error("a");a={kind:String(a),payload:b||{}};c&&c.length>0?this.port.postMessage(a,c):this.port.postMessage(a)}},p=async function(a){var b=window.parent;
+<html lang="en" dir="ltr"><head><meta data-sandbox-injected="" http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; connect-src https://fonts.gstatic.com https://www.gstatic.com https://ylucevhihdusujdnnqfe.supabase.co wss://ylucevhihdusujdnnqfe.supabase.co; font-src https://fonts.gstatic.com data:; form-action 'none'; worker-src blob: https://*.scf.usercontent.goog; img-src data: https://encrypted-tbn0.gstatic.com https://encrypted-tbn1.gstatic.com https://encrypted-tbn2.gstatic.com https://encrypted-tbn3.gstatic.com https://lh3.googleusercontent.com/grass-cs/ https://lh3.googleusercontent.com/gps-cs-s/ https://lh3.googleusercontent.com/p/; media-src 'none'; object-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' https://www.gstatic.com https://widgetlibs.static.usercontent.goog https://*.scf.usercontent.goog https://esm.sh; style-src 'unsafe-inline' 'unsafe-eval' https://fonts.googleapis.com https://www.gstatic.com/;"><meta data-sandbox-injected="" charset="UTF-8"><meta data-sandbox-injected="" name="viewport" content="width=device-width, initial-scale=1.0"><meta name="enable-onep-api" content="false"><script data-sandbox-injected="true">(function(){var g=Object.defineProperty,k=globalThis,l=function(a,b){if(b)a:{var c=k;a=a.split(".");for(var d=0;d<a.length-1;d++){var e=a[d];if(!(e in c))break a;c=c[e]}a=a[a.length-1];d=c[a];b=b(d);b!=d&&b!=null&&g(c,a,{configurable:!0,writable:!0,value:b})}};l("Promise.withResolvers",function(a){return a?a:function(){var b,c;return{promise:new Promise(function(d,e){b=d;c=e}),resolve:b,reject:c}}});var m=function(a){return typeof a==="object"&&a!==null&&"kind"in a&&typeof a.kind==="string"&&("payload"in a||a.kind==="___CROSS_FRAME_HANDSHAKE___")},n=class{constructor(){this.j=new Map}i(a){var b=a.data;if(m(b)){let c=b.payload;if(b=this.j.get(b.kind))(a=a.ports&&a.ports.length>0?a.ports:void 0)?b(c,a):b(c)}}sendMessage(a,b,c){if(!this.port)throw Error("a");a={kind:String(a),payload:b||{}};c&&c.length>0?this.port.postMessage(a,c):this.port.postMessage(a)}},p=async function(a){var b=window.parent;
 return a.h?{}:new Promise(c=>{var d=e=>{e.source===b&&m(e.data)&&e.data.kind==="___CROSS_FRAME_HANDSHAKE___"&&(window.removeEventListener("message",d),a.port=e.ports[0],a.port.onmessage=a.i.bind(a),a.h=!0,c(e.data.payload||{}))};window.addEventListener("message",d)})},q=class extends n{constructor(){super(...arguments);this.h=!1}};if(typeof window!=="undefined"&&window.history){let a=window.history.replaceState.bind(window.history);window.history.replaceState=(c,d,e)=>{try{a(c,d,e)}catch{}};let b=window.history.pushState.bind(window.history);window.history.pushState=(c,d,e)=>{try{b(c,d,e)}catch{}}}
 if(typeof window!=="undefined"&&window.fetch){let a=window.fetch.bind(window);window.fetch=async(...b)=>{try{return await a(...b)}catch(c){b=b[0];b=typeof b==="string"?b:b&&typeof b==="object"&&"url"in b?String(b.url||""):String(b||"");if(b.includes("tracking")||b.includes("analytics")||b.includes("beacon"))return new Response(null,{status:204});throw c;}}}var {promise:r,resolve:t}=Promise.withResolvers(),{promise:u,resolve:v}=Promise.withResolvers(),w=!1;
 (async function(){var a=new q,b=await p(a);b&&b.enableSandboxToEditorSync&&(w=!!b.enableSandboxToEditorSync);if(b&&b.initialPayload){let c=b.initialPayload;window.initialPayload=c;window.setTimeout(()=>{window.dispatchEvent(new MessageEvent("message",{data:c}))},0)}t(a);(a=a.port)&&v(a)})();function x(a){r.then(b=>{b.sendMessage("ERROR",{error:a})})}window.onerror=(a,b,c,d,e)=>{x(e);return!0};
@@ -13,6 +13,7 @@ window.addEventListener("pointercancel",k,!0);
 window.addEventListener("click",a=>{var b=(a.target instanceof Element?a.target:null)?.closest("a"),d=b?.getBoundingClientRect();d=a.detail>0&&b!=null&&e===b&&d!==void 0&&f!==void 0&&g!==void 0&&(Math.abs(d.left-f)>5||Math.abs(d.top-g)>5);k();if(b&&b.hasAttribute("href")){b=b.getAttribute("href")??"";var c=b.trim();c.startsWith("#")||(c=c.replace(/[\u0000-\u0020]+/g,""),c===""||/^javascript:/i.test(c)?a.preventDefault():d||a.defaultPrevented?(a.preventDefault(),a.stopPropagation()):(a.preventDefault(),
 a.stopPropagation(),window.dispatchEvent(new CustomEvent("request_window_open",{detail:{url:b,target:"_blank"}}))))}},!0);}).call(this);</script><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&amp;display=swap" rel="stylesheet"><link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet"><title>Generated Interactive Widget</title><script type="module" crossorigin="">
 import { jsx, jsxs } from 'https://widgetlibs.static.usercontent.goog/react/jsx-runtime-Dc9ViRTo.js';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import * as React from 'https://widgetlibs.static.usercontent.goog/react-Dd1pKoqe.js';
 import React__default, { useRef, useState, useEffect, useCallback } from 'https://widgetlibs.static.usercontent.goog/react-Dd1pKoqe.js';
 import ReactDOM from 'https://widgetlibs.static.usercontent.goog/react-dom/client-BTuQ-l8_.js';
@@ -1354,6 +1355,9 @@ function FightingGameWidget() {
   const [difficulty, setDifficulty] = useState("level2");
   const [stage, setStage] = useState("grass");
   const [playerWeapon, setPlayerWeapon] = useState("sword");
+  const [onlineStatus, setOnlineStatus] = useState("");
+  const onlineRef = useRef({ client: null, queue: null, room: null, id: "", remote: { left:false,right:false,down:false,shield:false }, active:false, roomId:"" });
+
   const [isPlaying, setIsPlaying] = useState(
     () => typeof window !== "undefined" ? !window.matchMedia("(prefers-reduced-motion: reduce)").matches : true
   );
@@ -1562,6 +1566,80 @@ function FightingGameWidget() {
     },
     []
   );
+  const startOnlineMatch = useCallback(async () => {
+    const state = onlineRef.current;
+    if (state.active || state.queue) return;
+    setOnlineStatus("対戦相手を検索中… 15秒");
+    try {
+      const client = createClient("https://ylucevhihdusujdnnqfe.supabase.co", "sb_publishable_hON940t93SKBeLneDrXIJw_u9TFHS87");
+      const id = crypto.randomUUID();
+      state.client = client;
+      state.id = id;
+      const queue = client.channel("battle-arena-queue", { config: { presence: { key: id } } });
+      state.queue = queue;
+      let paired = false;
+      await queue.subscribe(async (status) => {
+        if (status !== "SUBSCRIBED") return;
+        await queue.track({ joinedAt: Date.now() });
+      });
+      const tryPair = async () => {
+        if (paired || !state.queue) return;
+        const all = Object.keys(queue.presenceState()).sort();
+        if (all.length >= 2 && all.includes(id)) {
+          paired = true;
+          clearTimeout(state.matchTimer);
+          const opponentId = all.find((x) => x !== id);
+          const roomId = "battle-room-" + [id, opponentId].sort().join("-");
+          state.roomId = roomId;
+          const room = client.channel(roomId, { config: { broadcast: { self: false } } });
+          state.room = room;
+          room.on("broadcast", { event: "input" }, ({ payload }) => { if (payload?.id !== id) state.remote = payload.input || state.remote; });
+          room.on("broadcast", { event: "action" }, ({ payload }) => {
+            if (payload?.id !== id) {
+              if (payload.action === "jump") triggerJump("cpu");
+              if (["slash","smash","special"].includes(payload.action)) triggerAttack("cpu", payload.action);
+            }
+          });
+          await room.subscribe();
+          state.active = true;
+          await queue.unsubscribe();
+          state.queue = null;
+          setOnlineStatus("オンライン対戦中！");
+          resetMatch(true);
+          setIsPlaying(true);
+        }
+      };
+      queue.on("presence", { event: "sync" }, tryPair);
+      await tryPair();
+      state.matchTimer = setTimeout(async () => {
+        if (paired) return;
+        await queue.unsubscribe();
+        state.queue = null;
+        state.active = false;
+        setOnlineStatus("相手が見つからなかったためCPU対戦を開始");
+        quickStartMatch();
+      }, 15000);
+      setOnlineStatus("対戦相手を検索中… 15秒");
+    } catch (err) {
+      console.error(err);
+      setOnlineStatus("オンライン接続に失敗。CPU対戦を開始");
+      quickStartMatch();
+    }
+  }, [quickStartMatch, resetMatch, triggerAttack, triggerJump]);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const state = onlineRef.current;
+      if (state.active && state.room) {
+        state.room.send({ type: "broadcast", event: "input", payload: { id: state.id, input: keysRef.current } });
+      }
+    }, 60);
+    return () => clearInterval(timer);
+  }, []);
+  useEffect(() => () => {
+    const state = onlineRef.current;
+    if (state.room) state.room.unsubscribe();
+    if (state.queue) state.queue.unsubscribe();
+  }, []);
   useEffect(() => {
     const onKeyDown = (e) => {
       if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(e.code)) {
@@ -1596,6 +1674,7 @@ function FightingGameWidget() {
       if (e.code === "ArrowRight" || e.code === "KeyD") k.right = true;
       if (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Space") {
         triggerJump("player");
+        if (onlineRef.current.active) onlineRef.current.room?.send({ type:"broadcast", event:"action", payload:{ id:onlineRef.current.id, action:"jump" } });
       }
       if (e.code === "ArrowDown" || e.code === "KeyS") {
         k.down = true;
@@ -1608,9 +1687,9 @@ function FightingGameWidget() {
         k.shield = true;
         playerRef.current.shieldHeld = true;
       }
-      if (e.code === "KeyJ" || e.code === "KeyZ") triggerAttack("player", "slash");
-      if (e.code === "KeyK" || e.code === "KeyX") triggerAttack("player", "smash");
-      if (e.code === "KeyL" || e.code === "KeyC") triggerAttack("player", "special");
+      if (e.code === "KeyJ" || e.code === "KeyZ") { triggerAttack("player", "slash"); if (onlineRef.current.active) onlineRef.current.room?.send({ type:"broadcast", event:"action", payload:{ id:onlineRef.current.id, action:"slash" } }); }
+      if (e.code === "KeyK" || e.code === "KeyX") { triggerAttack("player", "smash"); if (onlineRef.current.active) onlineRef.current.room?.send({ type:"broadcast", event:"action", payload:{ id:onlineRef.current.id, action:"smash" } }); }
+      if (e.code === "KeyL" || e.code === "KeyC") { triggerAttack("player", "special"); if (onlineRef.current.active) onlineRef.current.room?.send({ type:"broadcast", event:"action", payload:{ id:onlineRef.current.id, action:"special" } }); }
     };
     const onKeyUp = (e) => {
       const k = keysRef.current;
@@ -1750,6 +1829,26 @@ function FightingGameWidget() {
           }
         }
         if (who === "cpu") {
+          if (onlineRef.current.active) {
+            const remote = onlineRef.current.remote;
+            c2.shieldHeld = remote.shield && c2.grounded && c2.shieldHp > 5;
+            const moveAxis = (remote.right ? 1 : 0) - (remote.left ? 1 : 0);
+            if (remote.down && c2.grounded && c2.y < 310) {
+              c2.dropThroughTimer = 0.22;
+              c2.grounded = false;
+            }
+            if (neutralStates.includes(c2.action)) {
+              if (c2.shieldHeld) {
+                c2.action = "shield";
+                c2.vx *= Math.pow(1e-3, dt);
+              } else {
+                const targetSpeed = moveAxis * (c2.grounded ? 265 : 225);
+                c2.vx += (targetSpeed - c2.vx) * Math.min(1, (c2.grounded ? 18 : 9) * dt);
+                if (moveAxis !== 0 && !c2.grounded) c2.facing = moveAxis > 0 ? 1 : -1;
+                c2.action = c2.grounded ? (Math.abs(c2.vx) > 18 ? "walk" : "idle") : "jump";
+              }
+            }
+          } else {
           const diff = difficultyRef.current;
           const aiRate = diff === "level1" ? 0.5 : diff === "level2" ? 0.28 : diff === "level3" ? 0.16 : 0.11;
           const offMainStage = c2.x < 175 || c2.x > 625 || c2.y > 325;
@@ -1826,6 +1925,7 @@ function FightingGameWidget() {
                 c2.action = "jump";
               }
             }
+          }
           }
         }
         if (f.actionTimer > 0) {
@@ -2737,6 +2837,10 @@ function FightingGameWidget() {
                 ]
               }
             )
+          ] }),
+          /* @__PURE__ */ jsx("div", { className: "flex flex-wrap items-center gap-2", children: [
+            /* @__PURE__ */ jsx(Button, { variant: "default", onClick: () => startOnlineMatch(), disabled: !!onlineStatus && onlineStatus.includes("検索中"), className: "w-full sm:w-auto", children: "オンライン対戦をする" }),
+            /* @__PURE__ */ jsx("span", { className: "text-sm text-muted-foreground", children: onlineStatus })
           ] }),
           /* @__PURE__ */ jsxs("div", { className: "flex items-center justify-between gap-2 pt-0.5 flex-wrap", children: [
             /* @__PURE__ */ jsx(Badge, { variant: "outline", children: iso("A/D移動・Wジャンプ・J/K/L攻撃・；シールド・Enterスグ開始") }),
