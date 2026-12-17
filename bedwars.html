@@ -12,10 +12,10 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const gameHost=document.getElementById("game");
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x79b9e8);scene.fog=new THREE.Fog(0x79b9e8,28,65);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x526d91);scene.fog=new THREE.Fog(0x526d91,28,65);
 const camera=new THREE.PerspectiveCamera(78,4/3,.05,100);let yaw=1.08,pitch=0;camera.position.set(2.5,1.62,11.1);camera.rotation.order="YXZ";
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(720,540);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;gameHost.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xffffff,0x64758b,2));const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(-8,18,10);sun.castShadow=true;scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xc4d5ee,0x39485c,0.85));const sun=new THREE.DirectionalLight(0xffedcf,1.05);sun.position.set(-8,18,10);sun.castShadow=true;scene.add(sun);
 const colors=[0x3997ff,0xef5350,0x48c878,0xe5bd43],names=["BLUE","RED","GREEN","YELLOW"];
 const islands=[{x:2,y:2},{x:15,y:2},{x:15,y:12},{x:2,y:12}];
 const player={x:2.5,y:11.1,hp:100,coins:0,blocks:0,power:1,alive:true,respawn:0,attack:0};
@@ -27,9 +27,9 @@ function island(x,y){return(x<=4&&y<=4)||(x>=13&&y<=4)||(x>=13&&y>=10)||(x<=4&&y
 const extraTiles=new Set();const placedBlocks=[];function walkable(x,y){let a=Math.round(x),b=Math.round(y);if(a<0||b<0||a>=20||b>=15)return false;if(extraTiles.has(a+","+b))return true;if(island(a,b))return true;if(a>=7&&a<=12&&b>=6&&b<=8)return true;return bridges.some(path=>path.some(p=>p.x===a&&p.y===b))}
 function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
 function setMsg(s){message=s;document.getElementById("status").textContent=s}
-const tileMeshes=[];const matGrass=new THREE.MeshStandardMaterial({color:0x68a84f,roughness:1});const matBridge=new THREE.MeshStandardMaterial({color:0xb99569,roughness:1});const matCenter=new THREE.MeshStandardMaterial({color:0xb49a72,roughness:1});
+const tileMeshes=[];const matGrass=new THREE.MeshStandardMaterial({color:0x47783d,roughness:1});const matBridge=new THREE.MeshStandardMaterial({color:0x80664a,roughness:1});const matCenter=new THREE.MeshStandardMaterial({color:0x827052,roughness:1});
 for(let z=0;z<15;z++)for(let x=0;x<20;x++){if(walkable(x,z)){const m=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),island(x,z)?matGrass:(x>=7&&x<=12&&z>=6&&z<=8?matCenter:matBridge));m.position.set(x,-.5,z);m.receiveShadow=true;m.castShadow=true;scene.add(m);tileMeshes.push(m)}}
-const water=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x4c9acb,roughness:.8}));water.rotation.x=-Math.PI/2;water.position.set(9,-1.1,7);scene.add(water);
+const water=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x285879,roughness:.8}));water.rotation.x=-Math.PI/2;water.position.set(9,-1.1,7);scene.add(water);
 function makeFighter(color){const g=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(.48,.7,.38),new THREE.MeshStandardMaterial({color}));body.position.y=.62;body.castShadow=true;g.add(body);const head=new THREE.Mesh(new THREE.BoxGeometry(.38,.38,.38),new THREE.MeshStandardMaterial({color:0xffd4ad}));head.position.y=1.17;head.castShadow=true;g.add(head);const legs=new THREE.Mesh(new THREE.BoxGeometry(.4,.22,.34),new THREE.MeshStandardMaterial({color:0x30384c}));legs.position.y=.16;g.add(legs);scene.add(g);return g}
 const playerMesh=makeFighter(colors[0]),botMeshes=bots.map(b=>makeFighter(colors[b.team]));playerMesh.visible=false;
 const bedMeshes=beds.map(b=>{const g=new THREE.Group();const base=new THREE.Mesh(new THREE.BoxGeometry(.9,.28,.65),new THREE.MeshStandardMaterial({color:colors[b.team]}));base.position.y=.2;g.add(base);const pillow=new THREE.Mesh(new THREE.BoxGeometry(.3,.12,.58),new THREE.MeshStandardMaterial({color:0xffffff}));pillow.position.set(-.22,.4,0);g.add(pillow);g.position.set(b.x,0,b.y);scene.add(g);return g});
