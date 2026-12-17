@@ -1572,7 +1572,7 @@ function FightingGameWidget() {
     setOnlineStatus("対戦相手を検索中… 15秒");
     try {
       const client = createClient("https://ylucevhihdusujdnnqfe.supabase.co", "sb_publishable_hON940t93SKBeLneDrXIJw_u9TFHS87");
-      const id = crypto.randomUUID();
+      const id = (globalThis.crypto?.randomUUID?.() || ("p-" + Math.random().toString(36).slice(2) + Date.now().toString(36)));
       state.client = client;
       state.id = id;
       const queue = client.channel("battle-arena-queue", { config: { presence: { key: id } } });
@@ -1622,7 +1622,7 @@ function FightingGameWidget() {
       setOnlineStatus("対戦相手を検索中… 15秒");
     } catch (err) {
       console.error(err);
-      setOnlineStatus("オンライン接続に失敗。CPU対戦を開始");
+      setOnlineStatus("接続エラー: " + String(err?.message || err).slice(0, 110));
       quickStartMatch();
     }
   }, [quickStartMatch, resetMatch, triggerAttack, triggerJump]);
