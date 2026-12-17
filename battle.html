@@ -1607,7 +1607,7 @@ function FightingGameWidget() {
           state.roomId = roomId;
           const room = client.channel(roomId, { config: { broadcast: { self: false } } });
           state.room = room;
-          room.on("broadcast", { event: "input" }, ({ payload }) => { if (payload?.id !== id) { state.remote = payload.input || state.remote; if (payload?.fighter) state.remoteState = payload.fighter; } });
+          room.on("broadcast", { event: "input" }, ({ payload }) => { if (payload?.id !== id && payload?.fighter) { state.remote = payload.input || state.remote; const remote = payload.fighter; state.remoteState = { ...remote, x: ARENA_LOGICAL_W - remote.x, vx: -remote.vx, facing: -(remote.facing || 1) }; } });
           const startOnlineCountdown = (startAt) => {
             if (state.countdownStarted) return;
             state.countdownStarted = true;
