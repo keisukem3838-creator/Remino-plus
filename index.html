@@ -66,7 +66,8 @@ const games=[
  {id:'tap',name:'タップマスター',cat:'カジュアル',emoji:'⚡',bg:'linear-gradient(135deg,#f5a742,#e85d75)',desc:'10秒間でどれだけタップできるか挑戦！',players:'ひとりで遊べる'},
  {id:'memory',name:'絵合わせチャレンジ',cat:'パズル',emoji:'🧠',bg:'linear-gradient(135deg,#4279cb,#8b65db)',desc:'同じ絵文字のペアを見つけよう！',players:'ひとりで遊べる'},
  {id:'dodge',name:'よけろ！ブロック',cat:'アクション',emoji:'🟦',bg:'linear-gradient(135deg,#25a99a,#2867b9)',desc:'落ちてくるブロックをよけ続けよう！',players:'ひとりで遊べる'},
- {id:'worldrace',name:'ワールドレース',cat:'アクション',emoji:'🏎️',bg:'linear-gradient(135deg,#e65a47,#9a4cb6)',desc:'ライバルを追い抜いて1位を目指す3Dカートレース！',players:'ひとりで遊べる'},\n {id:'survival',name:'サバイバル襲撃',cat:'アクション',emoji:'🔫',bg:'linear-gradient(135deg,#152b52,#147f91)',desc:'敵の襲撃を生き延びろ！アイテムと必殺技で戦うサバイバル。',players:'ひとりで遊べる'},
+ {id:'worldrace',name:'ワールドレース',cat:'アクション',emoji:'🏎️',bg:'linear-gradient(135deg,#e65a47,#9a4cb6)',desc:'ライバルを追い抜いて1位を目指す3Dカートレース！',players:'ひとりで遊べる'},
+ {id:'survival',name:'サバイバル襲撃',cat:'アクション',emoji:'🔫',bg:'linear-gradient(135deg,#152b52,#147f91)',desc:'敵の襲撃を生き延びろ！アイテムと必殺技で戦うサバイバル。',players:'ひとりで遊べる'},
  {id:'coming2',name:'ブロックビルダー',cat:'カジュアル',emoji:'🧱',bg:'linear-gradient(135deg,#35a66c,#2679a8)',desc:'自由にブロックを組み立てよう。',players:'開発予定',soon:true},
  {id:'coming3',name:'ミステリー脱出',cat:'パズル',emoji:'🗝️',bg:'linear-gradient(135deg,#554b9c,#242b51)',desc:'謎を解いて部屋から脱出しよう。',players:'開発予定',soon:true}
 ];
@@ -81,7 +82,8 @@ function setCategory(c,el){category=c;document.querySelectorAll('.chip').forEach
 function openGame(id){
  if(id==='battle'){window.location.href='battle.html';return;}
  if(id==='bedwars'){window.location.href='bedwars.html';return;}
- if(id==='worldrace'){window.location.href='worldrace.html';return;}\n if(id==='survival'){window.location.href='survival.html';return;}
+ if(id==='worldrace'){window.location.href='worldrace.html';return;}
+ if(id==='survival'){window.location.href='survival.html';return;}
  const g=games.find(x=>x.id===id);if(!g||g.soon)return;
  document.getElementById('modalTitle').textContent=g.name;document.getElementById('modalDesc').textContent=g.desc;
  document.getElementById('modal').classList.add('show');
