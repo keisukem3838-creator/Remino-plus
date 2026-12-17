@@ -1722,7 +1722,7 @@ function FightingGameWidget() {
         };
         state.room.send({ type: "broadcast", event: "input", payload: { id: state.id, input: keysRef.current, fighter } });
       }
-    }, 100);
+    }, 150);
     return () => clearInterval(timer);
   }, []);
   useEffect(() => () => {
@@ -2161,8 +2161,8 @@ function FightingGameWidget() {
         }
       }
       renderAccumulatorRef.current += dt;
-      if (renderAccumulatorRef.current >= 1 / 24) {
-        renderAccumulatorRef.current %= 1 / 24;
+      if (renderAccumulatorRef.current >= 1 / 15) {
+        renderAccumulatorRef.current %= 1 / 15;
         setFrameTick((t) => t + 1);
       }
       frameId = requestAnimationFrame(tick);
