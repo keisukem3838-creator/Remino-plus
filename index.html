@@ -113,7 +113,10 @@ function startDodge(){
  document.getElementById('right').onclick=()=>{if(!ended)pos=Math.min(2,pos+1);draw()};
  tapTimer=setInterval(()=>{if(ended)return;score++;document.getElementById('dodgeScore').textContent=score;obs=Math.floor(Math.random()*3);if(obs===pos){ended=true;clearInterval(tapTimer);tapTimer=null;document.getElementById('dodgeMsg').textContent='ゲームオーバー！ スコア '+score+' 点';}draw()},900);draw();
 }
-function showProfile(){document.getElementById('modalTitle').textContent='マイページ';document.getElementById('modalDesc').textContent='プレイヤー情報';document.getElementById('gameArea').innerHTML='<div><div style="font-size:48px">👤</div><h3>ゲストプレイヤー</h3><p class="muted">ログイン・プロフィール機能は今後追加予定です。</p></div>';document.getElementById('modal').classList.add('show')}
+function getPlayerName(){return localStorage.getItem('reminoPlayerName')||'ゲストプレイヤー'}
+function showProfile(){document.getElementById('modalTitle').textContent='マイページ';document.getElementById('modalDesc').textContent='プレイヤー情報';document.getElementById('gameArea').innerHTML='<div style="width:100%;max-width:340px"><div style="font-size:48px">👤</div><h3>'+escapePlayerName(getPlayerName())+'</h3><p class="muted">プレイヤー名を変更できます。</p><input id="playerNameInput" maxlength="16" placeholder="新しい名前" value="'+escapePlayerName(getPlayerName()==='ゲストプレイヤー'?'':getPlayerName())+'" style="width:100%;padding:12px;border-radius:10px;border:1px solid #454b68;background:#0d1020;color:white;margin:8px 0"><button class="action" onclick="savePlayerName()">名前を保存</button><div class="muted" id="nameMessage">最大16文字</div></div>';document.getElementById('modal').classList.add('show')}
+function escapePlayerName(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function savePlayerName(){const input=document.getElementById('playerNameInput');const name=input.value.trim();const msg=document.getElementById('nameMessage');if(!name){msg.textContent='名前を入力してね！';return}localStorage.setItem('reminoPlayerName',name);showProfile();document.getElementById('nameMessage').textContent='名前を保存したよ！';}
 renderGames();
 </script>
 </body>
