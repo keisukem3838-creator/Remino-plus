@@ -1688,8 +1688,11 @@ function FightingGameWidget() {
       setOnlineStatus("部屋 " + roomCode + " で相手の参加を待っています…");
     } catch (err) {
       console.error(err);
-      setOnlineStatus("接続エラー: " + String(err?.message || err).slice(0, 110));
-      quickStartMatch();
+      const state = onlineRef.current;
+      state.active = false;
+      if (state.room) { await state.room.unsubscribe(); state.room = null; }
+      if (state.queue) { await state.queue.unsubscribe(); state.queue = null; }
+      setOnlineStatus("オンライン接続失敗: " + String(err?.message || err).slice(0, 110));
     }
   }, [quickStartMatch, resetMatch, triggerAttack, triggerJump]);
   useEffect(() => {
