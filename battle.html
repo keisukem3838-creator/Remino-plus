@@ -1370,6 +1370,7 @@ function FightingGameWidget() {
   const [stage, setStage] = useState("grass");
   const [playerWeapon, setPlayerWeapon] = useState("sword");
   const [onlineStatus, setOnlineStatus] = useState("");
+  const [onlineOpponentName, setOnlineOpponentName] = useState("");
   const onlineRef = useRef({ client: null, queue: null, room: null, id: "", remote: { left:false,right:false,down:false,shield:false }, remoteState:null, active:false, roomId:"", ready:false, countdownStarted:false, countdownInterval:null });
 
   const [isPlaying, setIsPlaying] = useState(
@@ -1603,6 +1604,7 @@ function FightingGameWidget() {
           const opponentId = all.find((x) => x !== id);
           const opponentPresence = queue.presenceState()[opponentId] || [];
           const opponentName = opponentPresence[0]?.name || "オンラインプレイヤー";
+          setOnlineOpponentName(opponentName);
           const roomId = "battle-room-" + roomCode;
           state.roomId = roomId;
           const room = client.channel(roomId, { config: { broadcast: { self: false } } });
@@ -2639,7 +2641,7 @@ function FightingGameWidget() {
                 ] }),
                 [
                   { label: (typeof localStorage !== "undefined" ? (localStorage.getItem("reminoPlayerName") || "プレイヤー") : "プレイヤー"), fighter: p, cx: svgW * 0.27, accent: "#2563eb" },
-                  { label: onlineRef.current.active ? "オンライン相手" : "CPU", fighter: c, cx: svgW * 0.73, accent: "#e11d48" }
+                  { label: onlineRef.current.active ? onlineOpponentName : "CPU", fighter: c, cx: svgW * 0.73, accent: "#e11d48" }
                 ].map((hud, idx) => {
                   const cardW = Math.min(182, svgW * 0.42);
                   const cardH = 66;
