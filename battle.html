@@ -1370,7 +1370,7 @@ function FightingGameWidget() {
   const [stage, setStage] = useState("grass");
   const [playerWeapon, setPlayerWeapon] = useState("sword");
   const [onlineStatus, setOnlineStatus] = useState("");
-  const onlineRef = useRef({ client: null, queue: null, room: null, id: "", remote: { left:false,right:false,down:false,shield:false }, active:false, roomId:"", ready:false, countdownStarted:false, countdownInterval:null });
+  const onlineRef = useRef({ client: null, queue: null, room: null, id: "", remote: { left:false,right:false,down:false,shield:false }, remoteState:null, active:false, roomId:"", ready:false, countdownStarted:false, countdownInterval:null });
 
   const [isPlaying, setIsPlaying] = useState(
     () => typeof window !== "undefined" ? !window.matchMedia("(prefers-reduced-motion: reduce)").matches : true
@@ -1605,7 +1605,7 @@ function FightingGameWidget() {
           state.roomId = roomId;
           const room = client.channel(roomId, { config: { broadcast: { self: false } } });
           state.room = room;
-          room.on("broadcast", { event: "input" }, ({ payload }) => { if (payload?.id !== id) state.remote = payload.input || state.remote; });
+          room.on("broadcast", { event: "input" }, ({ payload }) => { if (payload?.id !== id) { state.remote = payload.input || state.remote; if (payload?.fighter) state.remoteState = payload.fighter; } });
           const startOnlineCountdown = (startAt) => {
             if (state.countdownStarted) return;
             state.countdownStarted = true;
@@ -1702,9 +1702,17 @@ function FightingGameWidget() {
     const timer = setInterval(() => {
       const state = onlineRef.current;
       if (state.active && state.room) {
-        state.room.send({ type: "broadcast", event: "input", payload: { id: state.id, input: keysRef.current } });
+        const f = playerRef.current;
+        const fighter = {
+          x:f.x,y:f.y,vx:f.vx,vy:f.vy,grounded:f.grounded,jumpsRemaining:f.jumpsRemaining,
+          dropThroughTimer:f.dropThroughTimer,damagePct:f.damagePct,stocks:f.stocks,facing:f.facing,
+          action:f.action,actionTimer:f.actionTimer,actionDuration:f.actionDuration,hasHit:f.hasHit,
+          shieldHeld:f.shieldHeld,shieldHp:f.shieldHp,comboCount:f.comboCount,hitFlash:f.hitFlash,
+          respawnTimer:f.respawnTimer,invulnTimer:f.invulnTimer,weapon:f.weapon
+        };
+        state.room.send({ type: "broadcast", event: "input", payload: { id: state.id, input: keysRef.current, fighter } });
       }
-    }, 150);
+    }, 100);
     return () => clearInterval(timer);
   }, []);
   useEffect(() => () => {
@@ -1834,6 +1842,7 @@ function FightingGameWidget() {
       lastTimeRef.current = now;
       const p2 = playerRef.current;
       const c2 = cpuRef.current;
+      if (onlineRef.current.active && onlineRef.current.remoteState) Object.assign(c2, onlineRef.current.remoteState);
       if (screenShakeRef.current > 0) {
         screenShakeRef.current = Math.max(0, screenShakeRef.current - dt);
       }
@@ -2109,7 +2118,7 @@ function FightingGameWidget() {
         }
       };
       updateFighterPhysicsAndState(p2, c2, "player");
-      updateFighterPhysicsAndState(c2, p2, "cpu");
+      if (!onlineRef.current.active || !onlineRef.current.remoteState) updateFighterPhysicsAndState(c2, p2, "cpu");
       const remainingProjectiles = [];
       for (const proj of projectilesRef.current) {
         proj.x += proj.vx * dt;
