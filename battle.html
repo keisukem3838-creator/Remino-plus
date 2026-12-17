@@ -1580,16 +1580,18 @@ function FightingGameWidget() {
     },
     []
   );
-  const startOnlineMatch = useCallback(async () => {
+  const startOnlineMatch = useCallback(async (roomCode) => {
     const state = onlineRef.current;
     if (state.active || state.queue) return;
-    setOnlineStatus("対戦相手を検索中… 15秒");
+    roomCode = String(roomCode || "").replace(/\\D/g, "").slice(0, 6);
+    if (!/^\\d{6}$/.test(roomCode)) { setOnlineStatus("6桁の部屋番号を入力してください"); return; }
+    setOnlineStatus("部屋 " + roomCode + " に接続中…");
     try {
       const client = createClient("https://ylucevhihdusujdnnqfe.supabase.co", "sb_publishable_hON940t93SKBeLneDrXIJw_u9TFHS87");
       const id = (globalThis.crypto?.randomUUID?.() || ("p-" + Math.random().toString(36).slice(2) + Date.now().toString(36)));
       state.client = client;
       state.id = id;
-      const queue = client.channel("battle-arena-queue", { config: { presence: { key: id } } });
+      const queue = client.channel("battle-room-" + roomCode + "-lobby", { config: { presence: { key: id } } });
       state.queue = queue;
       let paired = false;
       const tryPair = async () => {
@@ -1601,7 +1603,7 @@ function FightingGameWidget() {
           const opponentId = all.find((x) => x !== id);
           const opponentPresence = queue.presenceState()[opponentId] || [];
           const opponentName = opponentPresence[0]?.name || "オンラインプレイヤー";
-          const roomId = "battle-room-" + [id, opponentId].sort().join("-");
+          const roomId = "battle-room-" + roomCode;
           state.roomId = roomId;
           const room = client.channel(roomId, { config: { broadcast: { self: false } } });
           state.room = room;
@@ -1660,7 +1662,7 @@ function FightingGameWidget() {
               state.queue = null;
             }
           }, 5000);
-          setOnlineStatus("オンライン対戦中！");
+          setOnlineStatus("部屋 " + roomCode + " でオンライン対戦中！");
           showReminoVersusScreen(opponentName, ({ button }) => {
             state.ready = true;
             button.disabled = true;
@@ -1683,15 +1685,7 @@ function FightingGameWidget() {
         }
       });
       await tryPair();
-      state.matchTimer = setTimeout(async () => {
-        if (paired) return;
-        await queue.unsubscribe();
-        state.queue = null;
-        state.active = false;
-        setOnlineStatus("相手が見つからなかったためCPU対戦");
-        showReminoVersusScreen("CPU", () => quickStartMatch());
-      }, 15000);
-      setOnlineStatus("対戦相手を検索中… 15秒");
+      setOnlineStatus("部屋 " + roomCode + " で相手の参加を待っています…");
     } catch (err) {
       console.error(err);
       setOnlineStatus("接続エラー: " + String(err?.message || err).slice(0, 110));
@@ -2922,7 +2916,8 @@ function FightingGameWidget() {
             )
           ] }),
           /* @__PURE__ */ jsx("div", { className: "flex flex-wrap items-center gap-2", children: [
-            /* @__PURE__ */ jsx(Button, { variant: "default", onClick: () => startOnlineMatch(), disabled: !!onlineStatus && onlineStatus.includes("検索中"), className: "w-full sm:w-auto", children: "オンライン対戦をする" }),
+            /* @__PURE__ */ jsx(Button, { variant: "default", onClick: () => { const code = String(Math.floor(100000 + Math.random() * 900000)); setOnlineStatus("作成した部屋番号: " + code + "（相手に教えてね）"); startOnlineMatch(code); }, disabled: !!onlineRef.current.queue || onlineRef.current.active, className: "w-full sm:w-auto", children: "部屋を作る" }),
+            /* @__PURE__ */ jsx(Button, { variant: "outline", onClick: () => { const code = window.prompt("6桁の部屋番号を入力"); if (code !== null) startOnlineMatch(code); }, disabled: !!onlineRef.current.queue || onlineRef.current.active, className: "w-full sm:w-auto", children: "部屋に入る" }),
             /* @__PURE__ */ jsx("span", { className: "text-sm text-muted-foreground", children: onlineStatus })
           ] }),
           /* @__PURE__ */ jsxs("div", { className: "flex items-center justify-between gap-2 pt-0.5 flex-wrap", children: [
