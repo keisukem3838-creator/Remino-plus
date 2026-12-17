@@ -1609,6 +1609,8 @@ function FightingGameWidget() {
           const startOnlineCountdown = (startAt) => {
             if (state.countdownStarted) return;
             state.countdownStarted = true;
+            clearInterval(state.readyInterval);
+            state.readyInterval = null;
             const button = document.querySelector("#remino-versus-start");
             const overlay = document.querySelector("#remino-versus-overlay");
             const tick = () => {
@@ -1664,6 +1666,10 @@ function FightingGameWidget() {
             button.disabled = true;
             button.textContent = "相手の準備を待っています…";
             room.send({ type: "broadcast", event: "ready", payload: { id } });
+            state.readyInterval = setInterval(() => {
+              if (!state.countdownStarted && state.room === room) room.send({ type: "broadcast", event: "ready", payload: { id } });
+              else { clearInterval(state.readyInterval); state.readyInterval = null; }
+            }, 700);
           }, true);
         }
       };
