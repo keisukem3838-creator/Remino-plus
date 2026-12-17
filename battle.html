@@ -1349,6 +1349,19 @@ function FallbackComponent() {
 function App() {
   return /* @__PURE__ */ jsx(ErrorBoundary, { FallbackComponent, children: /* @__PURE__ */ jsx(FightingGameWidget, {}) });
 }
+
+function showReminoVersusScreen(opponentName, onStart) {
+  if (typeof document === "undefined") return onStart?.();
+  document.getElementById("remino-versus-overlay")?.remove();
+  const playerName = (localStorage.getItem("reminoPlayerName") || "プレイヤー").trim().slice(0, 18);
+  const overlay = document.createElement("div");
+  overlay.id = "remino-versus-overlay";
+  overlay.style.cssText = "position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(2,6,23,.94);font-family:system-ui,sans-serif;";
+  overlay.innerHTML = '<div style="width:min(760px,100%);border:2px solid #64748b;border-radius:18px;overflow:hidden;background:#0f172a;box-shadow:0 20px 80px #000b"><div style="display:flex;min-height:230px"><div style="position:relative;flex:1;display:flex;align-items:flex-end;justify-content:center;padding:20px 12px;background:linear-gradient(145deg,#1d4ed8,#0f172a 78%);"><div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 35%,#60a5fa66,transparent 55%)"></div><div style="position:relative;text-align:center;color:white;text-shadow:0 3px 10px #000"><div style="font-size:12px;letter-spacing:3px;color:#bfdbfe">1P</div><div style="font-size:clamp(22px,5vw,42px);font-weight:1000;overflow-wrap:anywhere">' + playerName.replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])) + '</div></div></div><div style="display:flex;align-items:center;justify-content:center;padding:0 8px;background:#020617;color:white;font-size:clamp(28px,7vw,54px);font-weight:1000;font-style:italic">VS</div><div style="position:relative;flex:1;display:flex;align-items:flex-end;justify-content:center;padding:20px 12px;background:linear-gradient(145deg,#be123c,#0f172a 78%);"><div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 35%,#fb718566,transparent 55%)"></div><div style="position:relative;text-align:center;color:white;text-shadow:0 3px 10px #000"><div style="font-size:12px;letter-spacing:3px;color:#fecdd3">2P</div><div style="font-size:clamp(22px,5vw,42px);font-weight:1000;overflow-wrap:anywhere">' + String(opponentName || "CPU").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])) + '</div></div></div></div><div style="padding:18px;text-align:center;background:#020617"><div style="color:#cbd5e1;font-size:13px;letter-spacing:4px;margin-bottom:12px">READY TO FIGHT</div><button id="remino-versus-start" style="border:0;border-radius:999px;padding:13px 42px;background:linear-gradient(90deg,#2563eb,#7c3aed);color:white;font-size:17px;font-weight:900;cursor:pointer">バトル開始！</button></div></div>';
+  document.body.appendChild(overlay);
+  overlay.querySelector("#remino-versus-start").onclick = () => { overlay.remove(); onStart?.(); };
+}
+
 function FightingGameWidget() {
   const containerRef = useRef(null);
   const [canvasWidth, setCanvasWidth] = useState(652);
@@ -1585,6 +1598,8 @@ function FightingGameWidget() {
           paired = true;
           clearTimeout(state.matchTimer);
           const opponentId = all.find((x) => x !== id);
+          const opponentPresence = queue.presenceState()[opponentId] || [];
+          const opponentName = opponentPresence[0]?.name || "オンラインプレイヤー";
           const roomId = "battle-room-" + [id, opponentId].sort().join("-");
           state.roomId = roomId;
           const room = client.channel(roomId, { config: { broadcast: { self: false } } });
@@ -1601,14 +1616,13 @@ function FightingGameWidget() {
           await queue.unsubscribe();
           state.queue = null;
           setOnlineStatus("オンライン対戦中！");
-          resetMatch(true);
-          setIsPlaying(true);
+          showReminoVersusScreen(opponentName, () => { resetMatch(true); setIsPlaying(true); });
         }
       };
       queue.on("presence", { event: "sync" }, tryPair);
       queue.subscribe(async (status) => {
         if (status === "SUBSCRIBED") {
-          await queue.track({ joinedAt: Date.now() });
+          await queue.track({ joinedAt: Date.now(), name: (localStorage.getItem("reminoPlayerName") || "プレイヤー").slice(0, 18) });
           await tryPair();
         } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
           setOnlineStatus("接続エラー: " + status);
@@ -1620,8 +1634,8 @@ function FightingGameWidget() {
         await queue.unsubscribe();
         state.queue = null;
         state.active = false;
-        setOnlineStatus("相手が見つからなかったためCPU対戦を開始");
-        quickStartMatch();
+        setOnlineStatus("相手が見つからなかったためCPU対戦");
+        showReminoVersusScreen("CPU", () => quickStartMatch());
       }, 15000);
       setOnlineStatus("対戦相手を検索中… 15秒");
     } catch (err) {
@@ -2562,7 +2576,7 @@ function FightingGameWidget() {
                   )
                 ] }),
                 [
-                  { label: "プレイヤー", fighter: p, cx: svgW * 0.27, accent: "#2563eb" },
+                  { label: (typeof localStorage !== "undefined" ? (localStorage.getItem("reminoPlayerName") || "プレイヤー") : "プレイヤー"), fighter: p, cx: svgW * 0.27, accent: "#2563eb" },
                   { label: "CPU", fighter: c, cx: svgW * 0.73, accent: "#e11d48" }
                 ].map((hud, idx) => {
                   const cardW = Math.min(182, svgW * 0.42);
