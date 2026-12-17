@@ -22,7 +22,7 @@ const player={x:2.5,y:11.1,hp:100,coins:0,blocks:0,power:1,alive:true,respawn:0,
 const bots=[{x:15.2,y:2.8,team:1,hp:100,alive:true,bed:true,cd:0},{x:15.2,y:11.2,team:2,hp:100,alive:true,bed:true,cd:0},{x:2.8,y:2.8,team:3,hp:100,alive:true,bed:true,cd:0}];
 const beds=[{x:2,y:12,team:0},{x:15,y:2,team:1},{x:15,y:12,team:2},{x:2,y:2,team:3}];
 let running=true,ended=false,frame=0,keys={},message="中央の資源を集めよう！",playerBed=true;let selectedSlot="sword";document.querySelectorAll(".slot").forEach(btn=>btn.addEventListener("click",()=>{selectedSlot=btn.dataset.slot;document.querySelectorAll(".slot").forEach(x=>x.classList.toggle("active",x===btn));setMsg(selectedSlot==="sword"?"剣を選択中":"ブロックを選択中")}));
-const bridges=[[{x:3,y:11},{x:4,y:10},{x:5,y:9},{x:6,y:8},{x:7,y:7},{x:8,y:7},{x:9,y:7},{x:10,y:7},{x:11,y:7},{x:12,y:8},{x:13,y:9},{x:14,y:10}],[{x:14,y:2},{x:13,y:3},{x:12,y:4},{x:11,y:5},{x:10,y:6},{x:9,y:7},{x:8,y:7},{x:7,y:7},{x:6,y:7},{x:5,y:6},{x:4,y:5},{x:3,y:4}],[{x:14,y:11},{x:13,y:10},{x:12,y:9},{x:11,y:8},{x:10,y:7},{x:9,y:7},{x:8,y:7},{x:7,y:7},{x:6,y:7},{x:5,y:8},{x:4,y:9},{x:3,y:10}],[{x:3,y:2},{x:4,y:3},{x:5,y:4},{x:6,y:5},{x:7,y:6},{x:8,y:7},{x:9,y:7},{x:10,y:7},{x:11,y:7},{x:12,y:6},{x:13,y:5},{x:14,y:4}]];
+const bridges=[];
 function island(x,y){return(x<=4&&y<=4)||(x>=13&&y<=4)||(x>=13&&y>=10)||(x<=4&&y>=10)}
 const extraTiles=new Set();const placedBlocks=[];function walkable(x,y){let a=Math.round(x),b=Math.round(y);if(a<0||b<0||a>=20||b>=15)return false;if(extraTiles.has(a+","+b))return true;if(island(a,b))return true;if(a>=7&&a<=12&&b>=6&&b<=8)return true;return bridges.some(path=>path.some(p=>p.x===a&&p.y===b))}
 function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
