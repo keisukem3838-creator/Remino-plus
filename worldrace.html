@@ -18,7 +18,7 @@ scene.add(new THREE.HemisphereLight(0xffffff,0x66845b,2));const sun=new THREE.Di
 const mat=(c,r=.8)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
 const grass=mat(0x4d9c50),road=mat(0x343b4b),edge=mat(0xf4f1e7),red=mat(0xf15a55),white=mat(0xffffff),dark=mat(0x20283b);
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(260,260),grass);ground.rotation.x=-Math.PI/2;ground.position.y=-.3;scene.add(ground);
-const rx=52,rz=34,track=[];function centerAt(a){const wobble=Math.sin(3*a+0.25);return new THREE.Vector3(Math.cos(a)*rx+wobble*5,0,Math.sin(a)*rz+wobble*3.5+Math.sin(2*a)*2)}for(let i=0;i<360;i++)track.push(centerAt(i/360*Math.PI*2))
+const track=[];function centerAt(a){const radius=50+8*Math.sin(5*a+0.35)+3.5*Math.sin(3*a-0.6);return new THREE.Vector3(Math.cos(a)*radius,0,Math.sin(a)*radius)}for(let i=0;i<480;i++)track.push(centerAt(i/480*Math.PI*2))
 function roadStrip(width,y,material){
  let verts=[],idx=[];
  for(let i=0;i<track.length;i++){
