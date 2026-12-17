@@ -1371,7 +1371,7 @@ function FightingGameWidget() {
   const [playerWeapon, setPlayerWeapon] = useState("sword");
   const [onlineStatus, setOnlineStatus] = useState("");
   const [onlineOpponentName, setOnlineOpponentName] = useState("");
-  const onlineRef = useRef({ client: null, queue: null, room: null, id: "", remote: { left:false,right:false,down:false,shield:false }, remoteState:null, active:false, roomId:"", ready:false, countdownStarted:false, countdownInterval:null });
+  const onlineRef = useRef({ client: null, queue: null, room: null, id: "", playerSlot: 1, remote: { left:false,right:false,down:false,shield:false }, remoteState:null, active:false, roomId:"", ready:false, countdownStarted:false, countdownInterval:null });
 
   const [isPlaying, setIsPlaying] = useState(
     () => typeof window !== "undefined" ? !window.matchMedia("(prefers-reduced-motion: reduce)").matches : true
@@ -1602,6 +1602,7 @@ function FightingGameWidget() {
           paired = true;
           clearTimeout(state.matchTimer);
           const opponentId = all.find((x) => x !== id);
+          state.playerSlot = id < opponentId ? 1 : 2;
           const opponentPresence = queue.presenceState()[opponentId] || [];
           const opponentName = opponentPresence[0]?.name || "オンラインプレイヤー";
           setOnlineOpponentName(opponentName);
@@ -1609,7 +1610,7 @@ function FightingGameWidget() {
           state.roomId = roomId;
           const room = client.channel(roomId, { config: { broadcast: { self: false } } });
           state.room = room;
-          room.on("broadcast", { event: "input" }, ({ payload }) => { if (payload?.id !== id && payload?.fighter) { state.remote = payload.input || state.remote; const remote = payload.fighter; state.remoteState = { ...remote, x: ARENA_LOGICAL_W - remote.x, vx: -remote.vx, facing: -(remote.facing || 1) }; } });
+          room.on("broadcast", { event: "input" }, ({ payload }) => { if (payload?.id !== id && payload?.fighter) { state.remote = payload.input || state.remote; const remote = payload.fighter; state.remoteState = { ...remote }; } });
           const startOnlineCountdown = (startAt) => {
             if (state.countdownStarted) return;
             state.countdownStarted = true;
@@ -1624,6 +1625,13 @@ function FightingGameWidget() {
                 clearInterval(state.countdownInterval);
                 overlay?.remove();
                 resetMatch(true);
+                const local = playerRef.current;
+                const other = cpuRef.current;
+                local.x = state.playerSlot === 1 ? 275 : 525;
+                local.facing = state.playerSlot === 1 ? 1 : -1;
+                other.x = state.playerSlot === 1 ? 525 : 275;
+                other.facing = state.playerSlot === 1 ? -1 : 1;
+                local.vx = other.vx = 0;
                 setIsPlaying(true);
                 setOnlineStatus("オンライン対戦中！");
               }
@@ -1863,7 +1871,7 @@ function FightingGameWidget() {
         if (f.respawnTimer > 0) {
           f.respawnTimer = Math.max(0, f.respawnTimer - dt);
           if (f.respawnTimer === 0 && f.stocks > 0) {
-            f.x = who === "player" ? 310 : 490;
+            f.x = onlineRef.current.active ? (who === "player" ? (onlineRef.current.playerSlot === 1 ? 310 : 490) : (onlineRef.current.playerSlot === 1 ? 490 : 310)) : (who === "player" ? 310 : 490);
             f.y = 115;
             f.vx = 0;
             f.vy = 0;
