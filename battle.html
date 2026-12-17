@@ -1651,6 +1651,7 @@ function FightingGameWidget() {
             if (payload?.id === opponentId) startOnlineCountdown(payload.startAt);
           });
           room.on("broadcast", { event: "hit" }, ({ payload }) => { if (payload?.id !== id) { state.pendingHits = state.pendingHits || []; state.pendingHits.push(payload); } });
+          room.on("broadcast", { event: "projectile" }, ({ payload }) => { if (payload?.id !== id && payload?.projectile) projectilesRef.current.push({ ...payload.projectile, id: nextEntityIdRef.current++, owner: "cpu", visualOnly: true }); });
           room.on("broadcast", { event: "action" }, ({ payload }) => {
             if (payload?.id !== id) {
               if (payload.action === "jump") triggerJump("cpu");
@@ -2046,7 +2047,7 @@ function FightingGameWidget() {
               }
             } else if (f.action === "special") {
               f.hasHit = true;
-              projectilesRef.current.push({
+              const projectile = {
                 id: nextEntityIdRef.current++,
                 owner: who,
                 x: f.x + f.facing * 44,
@@ -2055,7 +2056,12 @@ function FightingGameWidget() {
                 radius: f.weapon === "hammer" ? 22 : 18,
                 life: 1.25,
                 color: f.weapon === "hammer" ? "#f59e0b" : f.weapon === "beam" ? "#38bdf8" : "#ef4444"
-              });
+              };
+              projectilesRef.current.push(projectile);
+              if (onlineRef.current.active && who === "player" && onlineRef.current.room) {
+                const { id: projectileId, owner, ...visual } = projectile;
+                onlineRef.current.room.send({ type: "broadcast", event: "projectile", payload: { id: onlineRef.current.id, projectile: visual } });
+              }
               if (!f.grounded && f.vy > -120) {
                 f.vy = -260;
               }
@@ -2137,6 +2143,7 @@ function FightingGameWidget() {
         if (proj.life <= 0 || proj.x < -30 || proj.x > ARENA_LOGICAL_W + 30) {
           continue;
         }
+        if (proj.visualOnly) { remainingProjectiles.push(proj); continue; }
         const target = proj.owner === "player" ? c2 : p2;
         const attacker = proj.owner === "player" ? p2 : c2;
         if (target.respawnTimer <= 0 && Math.abs(proj.x - target.x) < 36 && Math.abs(proj.y - (target.y - 34)) < 42) {
