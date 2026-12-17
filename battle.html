@@ -1704,7 +1704,7 @@ function FightingGameWidget() {
       if (state.active && state.room) {
         state.room.send({ type: "broadcast", event: "input", payload: { id: state.id, input: keysRef.current } });
       }
-    }, 60);
+    }, 150);
     return () => clearInterval(timer);
   }, []);
   useEffect(() => () => {
