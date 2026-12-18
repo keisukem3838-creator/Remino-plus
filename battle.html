@@ -2035,17 +2035,17 @@ function FightingGameWidget() {
             const dy = Math.abs(opponent.y - f.y);
             if (f.action === "slash") {
               f.hasHit = true;
-              const reach = f.weapon === "hammer" ? 115 : f.weapon === "sword" ? 128 : 122;
-              const dmg = f.weapon === "hammer" ? 14 : 10;
-              const kb = f.weapon === "hammer" ? 250 : 210;
+              const reach = f.weapon === "hammer" ? 115 : f.weapon === "spear" ? 164 : f.weapon === "sword" ? 128 : 122;
+              const dmg = f.weapon === "hammer" ? 14 : f.weapon === "spear" ? 9 : 10;
+              const kb = f.weapon === "hammer" ? 250 : f.weapon === "spear" ? 190 : 210;
               if (dx > -16 && dx <= reach && dy < 66) {
                 applyPlatformHit(f, opponent, dmg, kb, 2.3, 36, false);
               }
             } else if (f.action === "smash") {
               f.hasHit = true;
-              const reach = f.weapon === "hammer" ? 132 : 142;
-              const dmg = f.weapon === "hammer" ? 24 : 19;
-              const kb = f.weapon === "hammer" ? 360 : 320;
+              const reach = f.weapon === "hammer" ? 132 : f.weapon === "spear" ? 178 : 142;
+              const dmg = f.weapon === "hammer" ? 24 : f.weapon === "spear" ? 18 : 19;
+              const kb = f.weapon === "hammer" ? 360 : f.weapon === "spear" ? 295 : 320;
               if (dx > -18 && dx <= reach && dy < 74) {
                 applyPlatformHit(f, opponent, dmg, kb, 3.6, 44, true);
               }
@@ -2056,10 +2056,10 @@ function FightingGameWidget() {
                 owner: who,
                 x: f.x + f.facing * 44,
                 y: f.y - 34,
-                vx: f.facing * (f.weapon === "beam" ? 580 : 460),
-                radius: f.weapon === "hammer" ? 22 : 18,
+                vx: f.facing * (f.weapon === "beam" ? 580 : f.weapon === "spear" ? 520 : 460),
+                radius: f.weapon === "hammer" ? 22 : f.weapon === "spear" ? 14 : 18,
                 life: 1.25,
-                color: f.weapon === "hammer" ? "#f59e0b" : f.weapon === "beam" ? "#38bdf8" : "#ef4444"
+                color: f.weapon === "hammer" ? "#f59e0b" : f.weapon === "beam" ? "#38bdf8" : f.weapon === "spear" ? "#84cc16" : "#ef4444"
               };
               projectilesRef.current.push(projectile);
               if (onlineRef.current.active && who === "player" && onlineRef.current.room) {
@@ -2185,7 +2185,8 @@ function FightingGameWidget() {
     grass: { sky: ["#0284c7", "#38bdf8", "#bae6fd"], ground: ["#16a34a", "#4ade80", "#15803d"], stone: ["#64748b", "#1e293b"] },
     volcano: { sky: ["#7f1d1d", "#ea580c", "#fbbf24"], ground: ["#7f1d1d", "#dc2626", "#451a03"], stone: ["#57534e", "#1c1917"] },
     ice: { sky: ["#0c4a6e", "#7dd3fc", "#e0f2fe"], ground: ["#0e7490", "#a5f3fc", "#155e75"], stone: ["#94a3b8", "#334155"] },
-    space: { sky: ["#111827", "#312e81", "#581c87"], ground: ["#475569", "#94a3b8", "#1e293b"], stone: ["#475569", "#0f172a"] }
+    space: { sky: ["#111827", "#312e81", "#581c87"], ground: ["#475569", "#94a3b8", "#1e293b"], stone: ["#475569", "#0f172a"] },
+    neon: { sky: ["#090a2a", "#3b0764", "#111827"], ground: ["#312e81", "#7c3aed", "#0f172a"], stone: ["#4c1d95", "#111827"] }
   }[stage];
 
   const shakeX = screenShakeRef.current > 0 ? Math.sin(nowSec * 90) * 7 * (screenShakeRef.current / 0.35) : 0;
@@ -2223,6 +2224,13 @@ function FightingGameWidget() {
           }
         ),
         /* @__PURE__ */ jsx("rect", { x: -14, y: 45, width: 28, height: 5, rx: 2, fill: "#cbd5e1", fillOpacity: 0.55 })
+      ] });
+    }
+    if (weapon === "spear") {
+      return /* @__PURE__ */ jsxs("g", { transform: "translate(1, 44)", children: [
+        /* @__PURE__ */ jsx("rect", { x: -2.5, y: -10, width: 5, height: 78, rx: 2, fill: "#a16207", stroke: "#1e293b", strokeWidth: 1.5 }),
+        /* @__PURE__ */ jsx("path", { d: "M 0 -35 L 12 -8 L 4 -4 L 0 2 L -4 -4 L -12 -8 Z", fill: isSmashing ? "#d9f99d" : "#84cc16", stroke: "#365314", strokeWidth: 2 }),
+        /* @__PURE__ */ jsx("path", { d: "M 0 -25 L 0 -7", stroke: "#f7fee7", strokeWidth: 2 })
       ] });
     }
     return /* @__PURE__ */ jsxs("g", { transform: "translate(1, 44)", children: [
@@ -2409,7 +2417,8 @@ function FightingGameWidget() {
   const weaponLabels = {
     sword: "大剣",
     hammer: "ハンマー",
-    beam: "ビーム剣"
+    beam: "ビーム剣",
+    spear: "槍"
   };
   return /* @__PURE__ */ jsxs(
     "div",
@@ -2459,6 +2468,13 @@ function FightingGameWidget() {
                 ] }),
                 /* @__PURE__ */ jsxs("g", { transform: `translate(${shakeX}, ${shakeY})`, children: [
                   /* @__PURE__ */ jsx("rect", { x: 0, y: 0, width: svgW, height: svgH, fill: "url(#skyArenaGrad)" }),
+                  stage === "neon" && /* @__PURE__ */ jsxs("g", { opacity: 0.92, children: [
+                    /* @__PURE__ */ jsx("rect", { x: svgW * 0.025, y: svgH * 0.43, width: svgW * 0.12, height: svgH * 0.37, fill: "#111827", stroke: "#22d3ee", strokeWidth: 2 }),
+                    /* @__PURE__ */ jsx("rect", { x: svgW * 0.17, y: svgH * 0.32, width: svgW * 0.15, height: svgH * 0.48, fill: "#1e1b4b", stroke: "#c084fc", strokeWidth: 2 }),
+                    /* @__PURE__ */ jsx("rect", { x: svgW * 0.68, y: svgH * 0.38, width: svgW * 0.13, height: svgH * 0.42, fill: "#111827", stroke: "#f472b6", strokeWidth: 2 }),
+                    /* @__PURE__ */ jsx("rect", { x: svgW * 0.84, y: svgH * 0.27, width: svgW * 0.13, height: svgH * 0.53, fill: "#1e1b4b", stroke: "#22d3ee", strokeWidth: 2 }),
+                    /* @__PURE__ */ jsx("path", { d: `M ${svgW * 0.03} ${svgH * 0.52} H ${svgW * 0.14} M ${svgW * 0.18} ${svgH * 0.42} H ${svgW * 0.30} M ${svgW * 0.69} ${svgH * 0.49} H ${svgW * 0.80} M ${svgW * 0.85} ${svgH * 0.37} H ${svgW * 0.96}`, stroke: "#67e8f9", strokeWidth: 4, strokeLinecap: "round" })
+                  ] }),
                   /* @__PURE__ */ jsx(
                     "circle",
                     {
@@ -2694,6 +2710,7 @@ function FightingGameWidget() {
                       }
                     ),
                     /* @__PURE__ */ jsx("text", { x: 10, y: 17, fill: "#f8fafc", fontSize: 11, fontWeight: 500, textAnchor: "start", children: hud.label }),
+                    hud.fighter.comboCount >= 2 && /* @__PURE__ */ jsx("text", { x: cardW - 10, y: 17, fill: "#fef08a", fontSize: 9.5, fontWeight: 800, textAnchor: "end", children: `COMBO x${hud.fighter.comboCount}` }),
                     [0, 1, 2].map((sIdx) => /* @__PURE__ */ jsx(
                       "circle",
                       {
@@ -2908,7 +2925,8 @@ function FightingGameWidget() {
                 /* @__PURE__ */ jsx(ToggleGroupItem, { value: "grass", children: "草原" }),
                 /* @__PURE__ */ jsx(ToggleGroupItem, { value: "volcano", children: "火山" }),
                 /* @__PURE__ */ jsx(ToggleGroupItem, { value: "ice", children: "氷の世界" }),
-                /* @__PURE__ */ jsx(ToggleGroupItem, { value: "space", children: "宇宙" })
+                /* @__PURE__ */ jsx(ToggleGroupItem, { value: "space", children: "宇宙" }),
+                /* @__PURE__ */ jsx(ToggleGroupItem, { value: "neon", children: "ネオンシティ" })
               ]
             }
           ),
@@ -2925,7 +2943,8 @@ function FightingGameWidget() {
                 children: [
                   /* @__PURE__ */ jsx(ToggleGroupItem, { value: "sword", children: "大剣" }),
                   /* @__PURE__ */ jsx(ToggleGroupItem, { value: "hammer", children: "ハンマー" }),
-                  /* @__PURE__ */ jsx(ToggleGroupItem, { value: "beam", children: "ビーム剣" })
+                  /* @__PURE__ */ jsx(ToggleGroupItem, { value: "beam", children: "ビーム剣" }),
+                  /* @__PURE__ */ jsx(ToggleGroupItem, { value: "spear", children: "槍" })
                 ]
               }
             ),
