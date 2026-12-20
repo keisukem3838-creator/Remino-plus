@@ -189,16 +189,21 @@ const vm=new THREE.Group();cam.add(vm);
 const vsteel=SM(0xd5dbe2,.22,.9),vdark=SM(0x8e969e,.35,.9),vmail=SM(0x7d848c,.5,.6),vlea=SM(0x4a2f1b,.9,0),vcl=SM(0x2d59b3,.85,0),vbrass=SM(0xb08d3c,.4,.8);
 const vb=(geo,m,x,y,z,p)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);p.add(o);return o};
 const swd=new THREE.Group();vm.add(swd);
-const bl=vb(bladeGeo(1,.045,.014),vsteel,0,.09,0,swd);vb(new THREE.BoxGeometry(.012,.62,.018),vdark,0,.46,0,swd);
+const bl=vb(bladeGeo(1.12,.045,.014),vsteel,0,.09,0,swd);vb(new THREE.BoxGeometry(.012,.62,.018),vdark,0,.46,0,swd);
 vb(new THREE.BoxGeometry(.34,.035,.05),vbrass,0,.075,0,swd);[-.17,.17].forEach(x=>vb(new THREE.SphereGeometry(.03,8,6),vbrass,x,.075,0,swd));
 vb(new THREE.CylinderGeometry(.026,.026,.26,10),vlea,0,-.07,0,swd);for(let i=0;i<5;i++)vb(new THREE.TorusGeometry(.027,.005,4,10),vbrass,0,-.16+i*.045,0,swd).rotation.x=PI/2;
 const pm=vb(new THREE.SphereGeometry(.05,10,8),vbrass,0,-.22,0,swd);pm.scale.y=.7;
 vb(new THREE.CylinderGeometry(.06,.075,.9,8),vmail,0,-.7,.02,swd);
 const shd=new THREE.Group();vm.add(shd);
 const shI=new THREE.Group();shI.rotation.y=PI;shd.add(shI);
-vb(shieldGeo(.3,.8,.05),vcl,0,0,0,shI);
-const rimM=vb(shieldGeo(.325,.84,.03),vsteel,0,-.005,-.012,shI);
-vb(new THREE.BoxGeometry(.07,.56,.02),vsteel,0,.04,.075,shI);vb(new THREE.BoxGeometry(.4,.07,.02),vsteel,0,.12,.075,shI);vb(new THREE.SphereGeometry(.06,10,8),vbrass,0,.12,.08,shI);
+// 丸い木目風のファンタジー盾（見た目のみ）
+const woodM=SM(0x87502b,.88,0),woodLight=SM(0xa86b3b,.9,0);
+vb(new THREE.CircleGeometry(.33,32),woodM,0,0,0,shI);
+vb(new THREE.TorusGeometry(.335,.025,8,40),vsteel,0,0,.018,shI);
+vb(new THREE.TorusGeometry(.285,.009,6,32),woodLight,0,0,.022,shI);
+for(let i=0;i<8;i++){const a=i*PI/4;const spoke=vb(new THREE.BoxGeometry(.012,.48,.008),woodLight,0,0,.025,shI);spoke.rotation.z=a}
+vb(new THREE.CylinderGeometry(.075,.075,.035,16),vbrass,0,0,.045,shI).rotation.x=PI/2;
+vb(new THREE.SphereGeometry(.055,12,8),vsteel,0,0,.07,shI);
 vb(new THREE.CylinderGeometry(.06,.075,.9,8),vmail,.05,-.65,-.18,shd).rotation.z=.2;
 // bow
 const bowG=new THREE.Group();vm.add(bowG);
