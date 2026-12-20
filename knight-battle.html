@@ -228,7 +228,7 @@ let ac;function snd(f,d,t,v){try{ac=ac||new(window.AudioContext||window.webkitAu
 function spawn(team,type,player){
   const c=CST[team?2:1],hp=player?100:type==='a'?30:team?50:60;
   const u={team,type,x:c.cx+c.s*(6+rnd()*3),z:(rnd()-.5)*16,hp,max:hp,cd:rnd(),face:team?-PI/2:PI/2,fl:0,sw:0,r:player?.45:.5,player:!!player,ph:0,gp:false};
-  if(player){u.acd=0;u.dcd=0;u.dash=0;u.blk=false;u.dead=false;u.deadT=0;u.z=(rnd()-.5)*8;u.guard=100;u.gbreak=0}
+  if(player){u.acd=0;u.dcd=0;u.dash=0;u.blk=false;u.dead=false;u.deadT=0;u.z=(rnd()-.5)*8;u.guard=100;u.gbreak=0;u.y=0;u.jumpV=0}
   else{
     const m=human(team,type);Object.assign(u,m);u.px=u.x;u.pz=u.z;scene.add(u.g);
     const bar=new THREE.Group(),bg=new THREE.Mesh(new THREE.PlaneGeometry(1.1,.12),new THREE.MeshBasicMaterial({color:0}));
@@ -315,6 +315,7 @@ function update(dt){
   elapsed+=dt;shake=Math.max(0,shake-dt);vig=Math.max(0,vig-dt*1.2);sw=Math.max(0,sw-dt);rl=Math.max(0,rl-dt);bflash=Math.max(0,bflash-dt*3);
   P.fl-=dt;
   if(!P.dead){
+    if(P.y>0||P.jumpV>0){P.y+=P.jumpV*dt;P.jumpV-=22*dt;if(P.y<=0){P.y=0;P.jumpV=0}}
     P.acd=Math.max(0,P.acd-dt);P.dcd=Math.max(0,P.dcd-dt);P.dash=Math.max(0,P.dash-dt);P.gbreak=Math.max(0,P.gbreak-dt);
     P.blk=!!(keys.f||keys.blk)&&P.gbreak<=0&&P.guard>0;
     P.guard=Math.min(100,P.guard+(P.blk?4:(P.gbreak>0?10:30))*dt);
