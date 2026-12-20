@@ -217,7 +217,7 @@ const barrier=new THREE.Mesh(new THREE.CircleGeometry(.85,6),new THREE.MeshBasic
 barrier.position.set(0,0,-1.05);vm.add(barrier);
 const barrierFill=new THREE.Mesh(new THREE.CircleGeometry(.85,6),new THREE.MeshBasicMaterial({color:0x3aa0e0,transparent:true,opacity:0,depthWrite:false,fog:false}));barrierFill.position.set(0,0,-1.06);vm.add(barrierFill);
 
-let units=[],arrows=[],P=null,kills=0,deaths=0,target=20,elapsed=0,running=false,shake=0,vig=0,last=0,es=0,as=0,yaw=-PI/2,pitch=0,sw=0,bobT=0,wk=0;
+let units=[],arrows=[],P=null,kills=0,deaths=0,enemyKills=0,target=20,elapsed=0,running=false,shake=0,vig=0,last=0,es=0,as=0,yaw=-PI/2,pitch=0,sw=0,bobT=0,wk=0;
 let W='s',ch=0,wasAtk=false,rl=0,bflash=0;
 const keys={},joy={on:false,id:null,x0:0,y0:0,x:0,y:0},mp={x:.5,y:.5,on:false};let camId=null;
 let ac;function snd(f,d,t,v){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;o.type=t;o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(f*.4,n+d);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(g);g.connect(ac.destination);o.start(n);o.stop(n+d)}catch(e){}}
@@ -250,7 +250,7 @@ function hurt(t,dmg,from){
   t.hp-=dmg;t.fl=.12;
   if(from!=null&&!t.player){t.x+=Math.sin(from)*.4;t.z+=Math.cos(from)*.4}
   if(t.player){shake=.2;vig=Math.min(1,vig+dmg/20);snd(120,.25,'sawtooth',.15)}
-  if(t.hp<=0){t.dying=true;if(t.team===1){kills++;if(P&&!P.dead)P.hp=Math.min(P.max,P.hp+5);if(kills>=target&&running)finish()}}
+  if(t.hp<=0){t.dying=true;if(t.team===1){kills++;if(P&&!P.dead)P.hp=Math.min(P.max,P.hp+5);if(kills>=target&&running)finish(true)}}
 }
 function slash(){
   if(P.acd>0||P.dead||P.blk)return;
@@ -366,8 +366,8 @@ function update(dt){
     if(gone){scene.remove(a.m);arrows.splice(i,1)}
   }
   for(const u of units)if(u.hp<=0){
-    if(u.player){u.dead=true;u.deadT=0;deaths++;ch=0;snd(80,.5,'sawtooth',.2)}
-    else{scene.remove(u.bar);corpses.push({g:u.g,t:0});burst(u.x,1.2,u.z,u.team?0xb3282d:0x2d59b3,8)}
+    if(u.player){u.dead=true;u.deadT=0;deaths++;enemyKills++;ch=0;snd(80,.5,'sawtooth',.2);if(enemyKills>=target&&running)finish(false)}
+    else{if(u.team===0){enemyKills++;if(enemyKills>=target&&running)finish(false)}scene.remove(u.bar);corpses.push({g:u.g,t:0});burst(u.x,1.2,u.z,u.team?0xb3282d:0x2d59b3,8)}
   }
   units=units.filter(u=>u.hp>0);
   if(P.dead){
@@ -380,17 +380,17 @@ function update(dt){
   const ns=units.filter(u=>u.team===0&&u.type==='s'&&!u.player).length,na=units.filter(u=>u.team===0&&u.type==='a').length;
   if((ns<4||na<1)&&as<=0){spawn(0,ns<4?'s':'a');as=3}
 }
-function finish(){
+function finish(won=true){
   running=false;
   const time=Math.round(elapsed*10)/10,key='knightfps-best-'+target;let bt=0,msg;
   try{bt=+localStorage.getItem(key)||0}catch(e){}
   if(!bt||time<bt){msg='ベストタイム更新!';try{localStorage.setItem(key,time)}catch(e){}}else msg='ベストタイム '+bt+'秒';
-  $('ti').textContent='勝利!';
-  $('ds').innerHTML='<span class="big">'+target+'人撃破</span><br>'+time+'秒でクリア(やられた回数 '+deaths+'回)<br>'+msg;
+  $('ti').textContent=won?'勝利!':'敗北!';
+  $('ds').innerHTML=won?'<span class="big">'+target+'人撃破</span><br>'+time+'秒でクリア(やられた回数 '+deaths+'回)<br>'+msg:'<span class="big">味方 '+enemyKills+'人撃破</span><br>敵軍が目標人数に到達した!<br>もう一度挑戦しよう。';
   $('go').textContent='もう一回';$('ov').classList.remove('hide');$('msg').style.display='none';
   $('wrap').classList.remove('playing');
   try{if(document.pointerLockElement)document.exitPointerLock()}catch(e){}
-  try{parent.postMessage({type:'remino-score',game:'knight-battle-fps',score:kills*10,target:target,win:true,time:time,deaths:deaths},'*')}catch(e){}
+  try{parent.postMessage({type:'remino-score',game:'knight-battle-fps',score:kills*10,target:target,win:won,time:time,deaths:deaths},'*')}catch(e){}
 }
 function enter(){
   $('wrap').classList.add('playing');
@@ -401,7 +401,7 @@ function enter(){
 function start(){
   target=Math.max(1,Math.min(999,Math.floor(+$('tg').value)||20));$('tg').value=target;
   units.forEach(u=>{if(u.g)scene.remove(u.g);if(u.bar)scene.remove(u.bar)});corpses.forEach(c=>scene.remove(c.g));corpses.length=0;
-  arrows.forEach(a=>scene.remove(a.m));units=[];arrows=[];kills=0;deaths=0;elapsed=0;es=0;as=0;shake=0;vig=0;yaw=-PI/2;pitch=0;W='s';ch=0;rl=0;
+  arrows.forEach(a=>scene.remove(a.m));units=[];arrows=[];kills=0;deaths=0;enemyKills=0;elapsed=0;es=0;as=0;shake=0;vig=0;yaw=-PI/2;pitch=0;W='s';ch=0;rl=0;
   P=spawn(0,'s',true);P.x=CST[1].cx+7;
   for(let i=0;i<4;i++)spawn(0,'s');spawn(0,'a');for(let i=0;i<5;i++)spawn(1,i%4===3?'a':'s');
   running=true;$('ov').classList.add('hide');enter();
@@ -449,7 +449,7 @@ function render(dt){
     barrier.material.opacity=blk?.3+bflash*.6+Math.sin(t*10)*.05:0;barrierFill.material.opacity=blk?.08+bflash*.2:0;barrier.rotation.z=t*.3;
     $('hp').style.width=Math.max(0,P.hp/P.max*100)+'%';
     $('gd').style.width=Math.max(0,P.guard)+'%';$('gd').style.background=P.gbreak>0?'#888':'#4fb4e8';
-    $('st').textContent='撃破 '+kills+' / '+target+'   やられた '+deaths+'回';
+    $('st').textContent='撃破 '+kills+' / '+target+'   味方の損失 '+enemyKills+' / '+target;
     $('wp').textContent=(W==='s'?'▶ ⚔ 剣  ':'⚔ 剣  ')+(W==='b'?'▶ 🏹 弓':'🏹 弓')+(W==='b'&&ch>0?'  引き '+Math.round(ch/.9*100)+'%':'');
     $('dsh').style.width=60*(1-P.dcd/1.1)+'px';
     $('vig').style.opacity=dead?.9:vig;
