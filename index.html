@@ -90,6 +90,7 @@ const games=[
  {id:'survival',name:'サバイバル襲撃',cat:'アクション',emoji:'🔫',bg:'linear-gradient(135deg,#152b52,#147f91)',desc:'敵の襲撃を生き延びろ！アイテムと必殺技で戦うサバイバル。',players:'ひとりで遊べる'},
  {id:'defense',name:'接近防衛シューティング',cat:'アクション',emoji:'🎯',bg:'linear-gradient(135deg,#263449,#a43f3f)',desc:'迫りくる敵を撃退し、接近限界ラインを守り抜け！',players:'ひとりで遊べる'},
  {id:'mudblock',name:'MUD BLOCK SURVIVAL',cat:'アクション',emoji:'🏕️',bg:'linear-gradient(135deg,#344a3d,#8a6848)',desc:'3Dの泥地を掘り、防壁を建てて拠点を守るサバイバル！',players:'ひとりで遊べる'},
+ {id:'knight',name:'ナイトバトル 城攻め',cat:'アクション',emoji:'🏰',bg:'linear-gradient(135deg,#263b67,#a33b3b)',desc:'青い城の騎士となり、赤い軍勢に立ち向かおう！',players:'ひとりで遊べる'},
  {id:'coming2',name:'ブロックビルダー',cat:'カジュアル',emoji:'🧱',bg:'linear-gradient(135deg,#35a66c,#2679a8)',desc:'自由にブロックを組み立てよう。',players:'開発予定',soon:true},
  {id:'mystery',name:'ミステリー脱出',cat:'パズル',emoji:'🗝️',bg:'linear-gradient(135deg,#554b9c,#242b51)',desc:'3つの謎を解いて不思議な部屋から脱出しよう！',players:'ひとりで遊べる'}
 ];
@@ -108,6 +109,7 @@ function openGame(id){
  if(id==='survival'){window.location.href='survival.html';return;}
  if(id==='defense'){window.location.href='defense.html';return;}
  if(id==='mudblock'){window.location.href='mudblock.html';return;}
+ if(id==='knight'){window.location.href='knight-battle.html';return;}
  const g=games.find(x=>x.id===id);if(!g||g.soon)return;
  document.getElementById('modalTitle').textContent=g.name;document.getElementById('modalDesc').textContent=g.desc;
  document.getElementById('modal').classList.add('show');
