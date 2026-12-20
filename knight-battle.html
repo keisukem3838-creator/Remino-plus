@@ -46,11 +46,11 @@ input{width:84px;font:inherit;font-size:18px;font-weight:700;text-align:center;p
   <div class="hud"><div class="bar"><div id="hp"></div></div><div class="bar"><div id="gd"></div></div><div id="st"></div><div id="wp"></div><div id="dsh"></div></div>
   <div id="msg"></div><div id="hint">マウスの位置で視点が動くよ(クリックでマウス固定)</div>
   <div id="jb"></div><div id="jk"></div>
-  <div class="pad"><button id="bw" aria-label="武器きりかえ">🔁</button><button id="bb" aria-label="盾のバリア">🛡️</button><button id="bd" aria-label="ダッシュ">💨</button><button id="ba" aria-label="攻撃">⚔️</button></div>
+  <div class="pad"><button id="bw" aria-label="武器きりかえ">🔁</button><button id="bb" aria-label="盾のバリア">🛡️</button><button id="bd" aria-label="ダッシュ">💨</button><button id="bj" aria-label="ジャンプ">⬆️</button><button id="ba" aria-label="攻撃">⚔️</button></div>
   <div id="ov" class="ov">
     <div class="card">
       <h1 id="ti">ナイトバトル 城攻め</h1>
-      <p id="ds">青い城の騎士になって、赤い軍勢と戦おう。何度やられても復活できる。<br>移動 WASD / 視点 マウスを動かす / 攻撃 左クリック(弓は長押しで引いて離す)<br>盾のバリア 右クリック・F / ダッシュ Shift / 武器きりかえ 1・2・Q・ホイール<br>スマホは左ドラッグで移動、右ドラッグで視点</p>
+      <p id="ds">青い城の騎士になって、赤い軍勢と戦おう。何度やられても復活できる。<br>移動 WASD / 視点 マウスを動かす / 攻撃 左クリック(弓は長押しで引いて離す)<br>盾のバリア 右クリック・F / ジャンプ Space / ダッシュ Shift / 武器きりかえ 1・2・Q・ホイール<br>スマホは左ドラッグで移動、右ドラッグで視点</p>
       <div class="row" id="chips"><button class="chip" data-n="10">10人</button><button class="chip on" data-n="20">20人</button><button class="chip" data-n="30">30人</button><button class="chip" data-n="50">50人</button></div>
       <div class="row"><label for="tg">目標の人数</label><input id="tg" type="number" min="1" max="999" value="20"></div>
       <button id="go">出陣(全画面で始まるよ)</button>
@@ -83,7 +83,7 @@ function uvs(g,fu,fv){const a=g.attributes.uv;for(let i=0;i<a.count;i++)a.setXY(
 function boxG(w,h,d,k=4){const g=new THREE.BoxGeometry(w,h,d),a=g.attributes.uv,f=[[d,h],[d,h],[w,d],[w,d],[w,h],[w,h]];for(let i=0;i<24;i++){const q=f[i>>2];a.setXY(i,a.getX(i)*q[0]/k,a.getY(i)*q[1]/k)}return g}
 
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(400,400),SM(0xffffff,1,0,{map:grassT}));ground.rotation.x=-PI/2;ground.receiveShadow=true;scene.add(ground);
-const OBS=[],MER=[],CST=[null,{cx:-40,s:1,col:0x2d59b3},{cx:40,s:-1,col:0xb3282d}];
+const OBS=[],MER=[],CST=[null,{cx:-58,s:1,col:0x2d59b3},{cx:58,s:-1,col:0xb3282d}];
 function addBox(x,y,z,w,h,d,m,coll){const o=new THREE.Mesh(boxG(w,h,d),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;scene.add(o);if(coll!==false)OBS.push({x1:x-w/2,x2:x+w/2,z1:z-d/2,z2:z+d/2,h:h+y});return o}
 function wall(x1,z1,x2,z2,h){
   const T=2,cx=(x1+x2)/2,cz=(z1+z2)/2,ax=Math.abs(x2-x1)>Math.abs(z2-z1),len=ax?Math.abs(x2-x1):Math.abs(z2-z1);
@@ -109,14 +109,14 @@ function castle(id){
 castle(1);castle(2);
 const mer=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),stoneM,MER.length),dm=new THREE.Object3D();
 MER.forEach((m,i)=>{dm.position.set(m[0],m[1],m[2]);dm.scale.set(m[3],m[4],m[5]);dm.updateMatrix();mer.setMatrixAt(i,dm.matrix)});mer.castShadow=true;scene.add(mer);
-const barkM=SM(0x50321e,.98,0),leafM=SM(0x315d32,.96,0);
+const barkM=SM(0x50321e,.98,0),leafM=SM(0x315d32,.96,0);\n// 城の背後に重なる山並み（景観用）\nconst mountainM=SM(0x59636a,1,0),mountainSnow=SM(0x9da8aa,.95,0);\nfor(const side of [-1,1]){for(let i=0;i<7;i++){const x=side*58+(i-3)*8,z=(i%2?1:-1)*25;const h=18+rnd()*17,r=11+rnd()*7;const m=new THREE.Mesh(new THREE.ConeGeometry(r,h,7),mountainM);m.position.set(x, h*.43,z);m.scale.z=1.4;m.castShadow=true;scene.add(m);if(h>29){const cap=new THREE.Mesh(new THREE.ConeGeometry(r*.32,h*.22,7),mountainSnow);cap.position.set(x,h*.83,z);scene.add(cap)}}}
 function tree(x,z,sc,coll,sh){
   const g=new THREE.Group(),tr=new THREE.Mesh(new THREE.CylinderGeometry(.25*sc,.4*sc,3*sc,7),barkM);tr.position.y=1.5*sc;tr.castShadow=sh;g.add(tr);
   for(let i=0;i<2;i++){const c=new THREE.Mesh(new THREE.ConeGeometry((2.5-i*.7)*sc,3.4*sc,8),leafM);c.position.y=(3.6+i*1.8)*sc;c.castShadow=sh;g.add(c)}
   g.position.set(x,0,z);scene.add(g);if(coll)OBS.push({c:1,x,z,r:.6*sc,h:9});
 }
-for(let x=-66;x<=66;x+=5)for(const z of[-44,44])tree(x+rnd()*2,z+(z>0?1:-1)*rnd()*3,1.4+rnd()*.6,0,false);
-for(let z=-38;z<=38;z+=5)for(const x of[-68,68])tree(x+(x>0?1:-1)*rnd()*3,z+rnd()*2,1.4+rnd()*.6,0,false);
+for(let x=-82;x<=82;x+=5)for(const z of[-44,44])tree(x+rnd()*2,z+(z>0?1:-1)*rnd()*3,1.4+rnd()*.6,0,false);
+for(let z=-38;z<=38;z+=5)for(const x of[-84,84])tree(x+(x>0?1:-1)*rnd()*3,z+rnd()*2,1.4+rnd()*.6,0,false);
 for(let i=0;i<14;i++)tree((rnd()-.5)*34,(rnd()-.5)*66,1+rnd()*.5,1,true);
 for(let i=0;i<12;i++){const r=new THREE.Mesh(new THREE.DodecahedronGeometry(.6+rnd()*.8),SM(0x77777a,1,0));r.position.set((rnd()-.5)*40,.3,(rnd()-.5)*70);r.rotation.set(rnd()*3,rnd()*3,0);r.castShadow=true;scene.add(r)}
 
@@ -267,13 +267,13 @@ function fire(){
   P.acd=.3;rl=.45;snd(420,.18,'triangle',.08);
 }
 function setW(w){if(W===w)return;W=w;ch=0}
-function dash(){if(!P||P.dcd>0||P.dead||!running)return;P.dash=.18;P.dcd=1.1}
+function dash(){if(!P||P.dcd>0||P.dead||!running)return;P.dash=.18;P.dcd=1.1}\nfunction jump(){if(!P||P.dead||!running||P.y>0)return;P.jumpV=8.5;}
 
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=true;if(k===' '||k==='j')e.preventDefault();if(k==='shift'||k==='k')dash();if(k==='1')setW('s');if(k==='2')setW('b');if(k==='q'&&!e.repeat)setW(W==='s'?'b':'s')});
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=true;if(k===' '||k==='j')e.preventDefault();if(k===' '&&!e.repeat)jump();if(k==='shift'||k==='k')dash();if(k==='1')setW('s');if(k==='2')setW('b');if(k==='q'&&!e.repeat)setW(W==='s'?'b':'s')});
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
 addEventListener('wheel',e=>{if(running)setW(W==='s'?'b':'s')},{passive:true});
 [['ba','atk'],['bb','blk']].forEach(([id,k])=>{const b=$(id);b.addEventListener('pointerdown',()=>keys[k]=true);b.addEventListener('pointerup',()=>keys[k]=false);b.addEventListener('pointerleave',()=>keys[k]=false)});
-$('bd').addEventListener('pointerdown',dash);$('bw').addEventListener('pointerdown',()=>setW(W==='s'?'b':'s'));
+$('bd').addEventListener('pointerdown',dash);$('bj').addEventListener('pointerdown',jump);$('bw').addEventListener('pointerdown',()=>setW(W==='s'?'b':'s'));
 const cvs=$('c');
 const look=(dx,dy,k)=>{yaw-=dx*k;pitch=Math.max(-1.3,Math.min(1.3,pitch-dy*k))};
 cvs.addEventListener('contextmenu',e=>e.preventDefault());
@@ -431,7 +431,7 @@ function render(dt){
   const t=performance.now()/1000;
   if(P){
     const dead=P.dead,ey=dead?Math.max(.4,1.7-P.deadT*2):1.7+Math.sin(bobT)*.05*wk;
-    cam.position.set(P.x+(shake>0?(rnd()-.5)*.15:0),ey,P.z);
+    cam.position.set(P.x+(shake>0?(rnd()-.5)*.15:0),ey+P.y,P.z);
     cam.rotation.set(dead?Math.max(-1.2,-P.deadT):pitch,yaw,dead?Math.min(.9,P.deadT):0);
     cam.fov+=((P.dash>0?84:70)-cam.fov)*Math.min(1,dt*12);cam.updateProjectionMatrix();
     vm.visible=!dead;
