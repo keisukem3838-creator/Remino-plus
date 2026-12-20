@@ -109,7 +109,10 @@ function castle(id){
 castle(1);castle(2);
 const mer=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),stoneM,MER.length),dm=new THREE.Object3D();
 MER.forEach((m,i)=>{dm.position.set(m[0],m[1],m[2]);dm.scale.set(m[3],m[4],m[5]);dm.updateMatrix();mer.setMatrixAt(i,dm.matrix)});mer.castShadow=true;scene.add(mer);
-const barkM=SM(0x50321e,.98,0),leafM=SM(0x315d32,.96,0);\n// 城の背後に重なる山並み（景観用）\nconst mountainM=SM(0x59636a,1,0),mountainSnow=SM(0x9da8aa,.95,0);\nfor(const side of [-1,1]){for(let i=0;i<7;i++){const x=side*58+(i-3)*8,z=(i%2?1:-1)*25;const h=18+rnd()*17,r=11+rnd()*7;const m=new THREE.Mesh(new THREE.ConeGeometry(r,h,7),mountainM);m.position.set(x, h*.43,z);m.scale.z=1.4;m.castShadow=true;scene.add(m);if(h>29){const cap=new THREE.Mesh(new THREE.ConeGeometry(r*.32,h*.22,7),mountainSnow);cap.position.set(x,h*.83,z);scene.add(cap)}}}
+const barkM=SM(0x50321e,.98,0),leafM=SM(0x315d32,.96,0);
+// 城の背後に重なる山並み（景観用）
+const mountainM=SM(0x59636a,1,0),mountainSnow=SM(0x9da8aa,.95,0);
+for(const side of [-1,1]){for(let i=0;i<7;i++){const x=side*58+(i-3)*8,z=(i%2?1:-1)*25;const h=18+rnd()*17,r=11+rnd()*7;const m=new THREE.Mesh(new THREE.ConeGeometry(r,h,7),mountainM);m.position.set(x, h*.43,z);m.scale.z=1.4;m.castShadow=true;scene.add(m);if(h>29){const cap=new THREE.Mesh(new THREE.ConeGeometry(r*.32,h*.22,7),mountainSnow);cap.position.set(x,h*.83,z);scene.add(cap)}}}
 function tree(x,z,sc,coll,sh){
   const g=new THREE.Group(),tr=new THREE.Mesh(new THREE.CylinderGeometry(.25*sc,.4*sc,3*sc,7),barkM);tr.position.y=1.5*sc;tr.castShadow=sh;g.add(tr);
   for(let i=0;i<2;i++){const c=new THREE.Mesh(new THREE.ConeGeometry((2.5-i*.7)*sc,3.4*sc,8),leafM);c.position.y=(3.6+i*1.8)*sc;c.castShadow=sh;g.add(c)}
@@ -267,7 +270,8 @@ function fire(){
   P.acd=.3;rl=.45;snd(420,.18,'triangle',.08);
 }
 function setW(w){if(W===w)return;W=w;ch=0}
-function dash(){if(!P||P.dcd>0||P.dead||!running)return;P.dash=.18;P.dcd=1.1}\nfunction jump(){if(!P||P.dead||!running||P.y>0)return;P.jumpV=8.5;}
+function dash(){if(!P||P.dcd>0||P.dead||!running)return;P.dash=.18;P.dcd=1.1}
+function jump(){if(!P||P.dead||!running||P.y>0)return;P.jumpV=8.5;}
 
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=true;if(k===' '||k==='j')e.preventDefault();if(k===' '&&!e.repeat)jump();if(k==='shift'||k==='k')dash();if(k==='1')setW('s');if(k==='2')setW('b');if(k==='q'&&!e.repeat)setW(W==='s'?'b':'s')});
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
