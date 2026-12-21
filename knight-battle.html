@@ -305,10 +305,12 @@ addEventListener('wheel',e=>{if(running)setW(W==='s'?'b':'s')},{passive:true});
 [['ba','atk'],['bb','blk']].forEach(([id,k])=>{const b=$(id);b.addEventListener('pointerdown',()=>keys[k]=true);b.addEventListener('pointerup',()=>keys[k]=false);b.addEventListener('pointerleave',()=>keys[k]=false)});
 $('bd').addEventListener('pointerdown',dash);$('bj').addEventListener('pointerdown',jump);$('bw').addEventListener('pointerdown',()=>setW(W==='s'?'b':'s'));
 const cvs=$('c');
+let mouseLastX=null,mouseLastY=null;
 const look=(dx,dy,k)=>{yaw-=dx*k;pitch=Math.max(-1.3,Math.min(1.3,pitch-dy*k))};
 cvs.addEventListener('contextmenu',e=>e.preventDefault());
 cvs.addEventListener('pointerdown',e=>{
   const r=cvs.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+  if(e.pointerType==='mouse'){mouseLastX=e.clientX;mouseLastY=e.clientY;}
   if(e.pointerType==='mouse'){
     if(document.pointerLockElement!==cvs&&running){try{cvs.requestPointerLock()}catch(_){}}
     if(e.button===0)keys.atk=true;if(e.button===2)keys.blk=true;return;
@@ -322,7 +324,11 @@ cvs.addEventListener('pointermove',e=>{
   const r=cvs.getBoundingClientRect();
   if(e.pointerType==='mouse'){
     mp.on=true;mp.x=(e.clientX-r.left)/r.width;mp.y=(e.clientY-r.top)/r.height;
-    if(document.pointerLockElement===cvs)look(e.movementX,e.movementY,.0025);return;
+    if(running){
+      if(document.pointerLockElement===cvs)look(e.movementX,e.movementY,.0025);
+      else if(mouseLastX!==null)look(e.clientX-mouseLastX,e.clientY-mouseLastY,.004);
+    }
+    mouseLastX=e.clientX;mouseLastY=e.clientY;return;
   }
   if(e.pointerId===joy.id){
     joy.x=e.clientX-r.left;joy.y=e.clientY-r.top;
