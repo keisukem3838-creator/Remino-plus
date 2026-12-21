@@ -22,10 +22,22 @@ body.show-pointer button{cursor:pointer!important}
 #bar div.on{border-color:#fff;transform:translateY(-6px)}
 #bar i{position:absolute;inset:6px 6px 14px 6px;display:flex;align-items:center;justify-content:center;font-size:15px;font-style:normal}
 #bar u{position:absolute;left:4px;top:2px;height:3px;background:#6c6}
-#menu{display:none;position:fixed;z-index:30;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,92vw);max-height:84vh;overflow:auto;background:#10203aee;color:#fff;padding:16px;border:3px solid #fff3}
-#menu h2{margin:0 0 4px;font-size:20px}#menu p{margin:0 0 10px;font-size:13px;opacity:.8}
-#menu button{display:flex;justify-content:space-between;gap:12px;width:100%;margin:0 0 6px;padding:8px 10px;background:#2c4a6e;color:#fff;border:0;border-bottom:3px solid #1a2f4a;font:inherit;font-size:14px;cursor:none;text-align:left}
-#menu button span{opacity:.8;font-size:12px}#menu button:disabled{opacity:.4;cursor:none}#menu button.x{background:#5a3a3a;border-color:#3a2222;justify-content:center}
+#menu{display:none;position:fixed;z-index:30;left:50%;top:50%;transform:translate(-50%,-50%);width:min(900px,96vw);max-height:90vh;overflow:hidden;background:#c6c6c6;color:#252525;padding:10px;border:5px solid #555;box-shadow:0 0 0 3px #eee,0 12px 45px #0009;box-sizing:border-box}
+#menu .benchHead{height:42px;display:flex;align-items:center;gap:14px;border-bottom:2px solid #777;margin-bottom:8px}.benchTabs{display:flex;gap:6px}.benchTabs span{display:grid;place-items:center;width:42px;height:36px;background:#999;border:3px solid #555;font-size:22px}.benchName{font-size:21px;letter-spacing:4px;margin:auto}
+#menu .benchBody{display:grid;grid-template-columns:1fr 1fr;gap:10px;min-height:0}
+#menu .recipePane,#menu .workPane{background:#bdbdbd;border:3px solid #555;padding:8px;min-width:0}
+#menu .paneTitle{text-align:center;font-size:15px;color:#444;margin-bottom:7px}
+#menu .recipeList{height:min(48vh,430px);overflow:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;background:#666;padding:3px}
+#menu .recipeBtn{min-width:0;min-height:68px;margin:0;padding:4px;background:#bd5555;border:2px solid #743c3c;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;font:inherit;cursor:none}
+#menu .recipeBtn:disabled{opacity:.52}#menu .recipeBtn.kb{outline:3px solid #ffe28a;outline-offset:-3px}#menu .recipeIcon{font-size:23px}#menu .recipeBtn b{font-size:11px}#menu .recipeBtn small{font-size:8px;opacity:.9}
+#menu .recipePreview{display:flex;align-items:center;justify-content:center;gap:12px;padding:8px 0 14px}
+#menu .recipeGrid{display:grid;grid-template-columns:repeat(3,1fr);width:min(46%,180px);gap:3px}.recipeCell,.resultCell{aspect-ratio:1;background:#999;border:3px solid #555;box-shadow:inset 2px 2px #ddd;display:flex;align-items:center;justify-content:center;flex-direction:column;color:#eee;font-size:19px}.recipeCell small{font-size:9px}.bigArrow{font-size:35px;color:#888}.resultCell{width:56px;flex:none}
+#menu .inventoryTitle{margin-top:2px}#menu .benchInventory{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:2px}
+#menu .benchHotbar{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:2px;margin-top:6px}
+#menu .slot{aspect-ratio:1;border:2px solid #555;background:#999;position:relative;box-sizing:border-box;min-width:0;overflow:hidden;color:#fff;font-size:9px;padding:2px;display:flex;align-items:flex-end}
+#menu .slot i{position:absolute;inset:4px 4px 10px;display:grid;place-items:center;font-style:normal;font-size:13px}#menu .slot b{position:relative;font-size:8px;text-shadow:0 1px 2px #000}#menu .slot em{position:absolute;right:2px;top:0;font-size:10px}
+#menu .x{display:block;width:100%;margin-top:8px;padding:7px;background:#777;color:#fff;border:2px solid #444;font:inherit;font-size:13px;cursor:none}
+@media(max-width:600px){#menu{padding:5px}#menu .benchBody{grid-template-columns:42% 58%;gap:4px}#menu .recipePane,#menu .workPane{padding:4px}#menu .recipeList{grid-template-columns:repeat(2,minmax(0,1fr));height:48vh}#menu .recipeBtn{min-height:55px}#menu .recipePreview{gap:3px}#menu .bigArrow{font-size:20px}#menu .resultCell{width:35px}#menu .recipeGrid{width:50%}#menu .slot{font-size:7px}}
 #inv{display:none;position:fixed;z-index:30;left:50%;top:50%;transform:translate(-50%,-50%);width:min(700px,96vw);max-height:92vh;overflow:auto;background:#c6c6c6;color:#242424;padding:14px;border:5px solid #555;box-shadow:0 0 0 3px #eee,0 12px 45px #0009;box-sizing:border-box;font-family:Arial,sans-serif}
 #inv h2{margin:0 0 8px;font-size:18px;color:#222}#inv p{margin:0 0 8px;font-size:11px;color:#333;line-height:1.45}
 #inv .top{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
@@ -550,10 +562,15 @@ const RC=[{o:7,q:4,need:[[4,1]],t:0},{o:11,q:1,need:[[7,4]],t:0}];
 RC.push({o:34,q:1,need:[[10,1],[24,4]],t:1});
 [2,3,3,1].forEach((c,ki)=>[1,2].forEach(t=>RC.push({o:12+ki*2+t-1,q:1,need:[[t==1?7:3,c],[4,1]],t:1})));
 function rmenu(){
- let h='<h2>'+(tbl?'作業台':'手作り')+'</h2><p>'+(tbl?'材料があれば何でも作れる':'作業台を置いて右クリックすると武器や道具が作れる')+'</p>';
- RC.forEach((r,i)=>{const ok=r.need.every(([a,n])=>count(a)>=n)&&(!r.t||tbl)&&canAdd(r.o);
-  h+='<button data-i="'+i+'"'+(ok?'':' disabled')+'><b>'+NAMES[r.o-1]+(r.q>1?'×'+r.q:'')+'</b><span>'+r.need.map(([a,n])=>NAMES[a-1]+'×'+n).join(' ')+'</span></button>'});
- menu.innerHTML=h+'<button class="x">閉じる（C）</button>';applyKbMenu()}
+ const recipes=RC.map((r,i)=>({r,i,ok:r.need.every(([a,n])=>count(a)>=n)&&(!r.t||tbl)&&canAdd(r.o)}));
+ let h='<div class="benchHead"><div class="benchTabs"><span>▤</span><span>⚒</span><span>⛺</span><span>⌕</span></div><div class="benchName">'+(tbl?'作業台':'手作り')+'</div></div><div class="benchBody"><section class="recipePane"><div class="paneTitle">アイテム</div><div class="recipeList">';
+ recipes.forEach(({r,i,ok})=>{h+='<button class="recipeBtn" data-i="'+i+'"'+(ok?'':' disabled')+'><span class="recipeIcon">'+(SH[r.o]||'◆')+'</span><b>'+NAMES[r.o-1]+(r.q>1?' ×'+r.q:'')+'</b><small>'+r.need.map(([a,n])=>NAMES[a-1]+' ×'+n).join('　')+'</small></button>'});
+ h+='</div></section><section class="workPane"><div class="paneTitle">クラフト</div><div class="recipePreview"><div class="recipeGrid">';
+ const chosen=RC[kbMenu]||RC[0];let cells=Array(9).fill('');
+ chosen.need.slice(0,9).forEach(([id,n],j)=>cells[j]='<span class="matIcon">'+(SH[id]||'◆')+'</span><small>×'+n+'</small>');
+ cells.forEach(x=>h+='<div class="recipeCell">'+x+'</div>');
+ h+='</div><div class="bigArrow">➜</div><div class="resultCell">'+(SH[chosen.o]||'◆')+'</div></div><div class="paneTitle inventoryTitle">持ち物</div><div class="benchInventory">'+invSlots.slice(0,18).map((s,k)=>slotHtml(s,'s',k,k)).join('')+'</div><div class="benchHotbar">'+slots.map((s,k)=>slotHtml(s,'h',k,27+k)).join('')+'</div><p class="benchHelp">材料がそろったアイテムを選ぶとクラフトできます。</p></section></div><button class="x">閉じる（C）</button>';
+ menu.innerHTML=h;applyKbMenu()}
 function applyKbMenu(){const bs=[...menu.querySelectorAll('button')];if(!bs.length)return;
  if(kbMenu<0||kbMenu>=bs.length||bs[kbMenu].disabled){const i=bs.findIndex(b=>!b.disabled);kbMenu=i<0?bs.length-1:i}
  bs.forEach((b,i)=>b.classList.toggle('kb',i==kbMenu))}
