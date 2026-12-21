@@ -583,10 +583,36 @@ function closeMenu(){resetMouse();invOpen=false;invEl.style.display='none';menuO
 menu.onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.classList.contains('x'))return closeMenu();
  const r=RC[+b.dataset.i];r.need.forEach(([a,n])=>take(a,n));add(r.o,r.q);rmenu()};
 function slotHtml(s,a,k,gi){const tl=s&&TOOL[s.id];
- return '<div class="slot'+(a=='h'&&k==cur?' sel':'')+(gi==kbInv?' kb':'')+'" data-a="'+a+'" data-k="'+k+'" title="'+(s?NAMES[s.id-1]:'空き')+'">'+
+ return '<div class="slot'+(a=='h'&&k==cur?' sel':'')+(gi==kbInv?' kb':'')+'" draggable="true" data-a="'+a+'" data-k="'+k+'" title="'+(s?NAMES[s.id-1]:'空き')+'">'+
  (s?'<i style="background:rgb('+C[s.id][0].map(v=>Math.round(v*255))+')">'+(tl?tl.ic:'')+'</i>'+
  (tl?'<u style="width:'+Math.round(s.dur/tl.m*80)+'%"></u>':'<em>'+s.n+'</em>')+
  '<b>'+(a=='h'?(k+1)+' ':'')+(SH[s.id]||NAMES[s.id-1])+'</b>':'<b>'+(a=='h'?(k+1):'')+'</b>')+'</div>'}
+// Allow items to be moved between inventory and hotbar by dragging.
+let draggedSlot=null;
+function slotArray(el){return el.dataset.a==='h'?slots:invSlots}
+function bindSlotDragging(root){
+ root.addEventListener('dragstart',e=>{
+  const el=e.target.closest('.slot');if(!el)return;
+  draggedSlot={a:el.dataset.a,k:+el.dataset.k};
+  e.dataTransfer.effectAllowed='move';
+  e.dataTransfer.setData('text/plain',el.dataset.a+':'+el.dataset.k);
+ });
+ root.addEventListener('dragover',e=>{if(e.target.closest('.slot'))e.preventDefault()});
+ root.addEventListener('drop',e=>{
+  const to=e.target.closest('.slot');if(!to||!draggedSlot)return;
+  e.preventDefault();
+  const fromArr=draggedSlot.a==='h'?slots:invSlots;
+  const toArr=to.dataset.a==='h'?slots:invSlots;
+  const fromK=draggedSlot.k,toK=+to.dataset.k;
+  if(fromArr!==toArr||fromK!==toK){
+   const tmp=fromArr[fromK];fromArr[fromK]=toArr[toK];toArr[toK]=tmp;
+   draw();if(menuOpen&&tbl)rmenu();else if(invOpen)drawInv();
+  }
+  draggedSlot=null;
+ });
+ root.addEventListener('dragend',()=>{draggedSlot=null});
+}
+bindSlotDragging(menu);bindSlotDragging(invEl);
 function drawInv(){
  invEl.innerHTML='<div class="top"><div><h2>インベントリ</h2><div class="avatarPane"><div class="armor"><div class="equip">◉</div><div class="equip">♧</div><div class="equip">♜</div><div class="equip">♧</div></div><div class="portrait"><div class="person"><div class="head"></div><div class="body"></div><div class="arm l"></div><div class="arm r"></div><div class="legs"></div></div></div></div></div><div class="craft"><div class="craftTitle">クラフト</div><div class="craftRow"><div class="craftGrid"><div class="craftCell"></div><div class="craftCell"></div><div class="craftCell"></div><div class="craftCell"></div></div><div class="craftArrow">➜</div><div class="craftOut"></div></div></div></div>'+
  '<div class="sectionLabel">持ち物</div><div class="grid">'+invSlots.map((s,k)=>slotHtml(s,"s",k,k)).join("")+'</div>'+
