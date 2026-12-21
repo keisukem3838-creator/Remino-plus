@@ -574,7 +574,7 @@ function drawInv(){
  '<div class="sectionLabel">ホットバー</div><div class="grid">'+slots.map((s,k)=>slotHtml(s,"h",k,27+k)).join("")+'</div>'+
  '<p style="margin-top:7px">枠をクリックすると選択中のホットバーと入れ替え。E / Esc で閉じる。</p><button class="x" type="button">閉じる（E）</button>'}
 function invEnter(){if(kbInv<27){const tmp=slots[cur];slots[cur]=invSlots[kbInv];invSlots[kbInv]=tmp;draw()}else pick(kbInv-27)}
-function openInv(){invOpen=true;menuOpen=true;down=0;resetMouse();kbInv=18+cur;
+function openInv(){invOpen=true;menuOpen=true;down=0;resetMouse();kbInv=27+cur;
  hideCursor();if(!locked)tryLock();
  menu.style.display='none';ov.style.display='none';drawInv();invEl.style.display='block'}
 function closeInv(){invOpen=false;menuOpen=false;invEl.style.display='none';ov.style.display='none';
