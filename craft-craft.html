@@ -428,7 +428,7 @@ function showCursor(){cursorShown=true;
 function assertCursor(){if(cursorShown)showCursor();else hideCursor()}
 // Lock is wanted during play AND craft/inventory, so opening a menu never
 // releases the mouse. Only the pause overlay (ov visible) releases it.
-function lockWanted(){return playing&&ov.style.display==='none'}
+function lockWanted(){return playing&&!menuOpen&&ov.style.display==='none'}
 // Only Esc may show the cursor. While locked the browser eats Esc and just
 // drops the lock/fullscreen, so a loss while still focused+visible = Esc.
 // Alt+Tab / focus loss / hidden tab also drop them, but with focus gone:
@@ -490,7 +490,7 @@ document.addEventListener('pointerlockchange',()=>{
   // Lock released while playing: pause+show cursor only if it was Esc
   // (still focused); Alt+Tab/focus loss keeps it hidden. If the pause
   // overlay is already up, this is our own exitPointerLock - keep shown.
-  if(playing&&ov.style.display==='none')maybeEscPause();
+  if(playing&&!menuOpen&&ov.style.display==='none')maybeEscPause();
   else assertCursor()}
 });
 document.addEventListener('pointerlockerror',lockFail);
@@ -576,7 +576,7 @@ function applyKbMenu(){const bs=[...menu.querySelectorAll('button')];if(!bs.leng
  bs.forEach((b,i)=>b.classList.toggle('kb',i==kbMenu))}
 function moveKbMenu(d){const bs=[...menu.querySelectorAll('button')];
  for(let n=0;n<bs.length;n++){kbMenu=(kbMenu+d+bs.length)%bs.length;if(!bs[kbMenu].disabled)break}applyKbMenu()}
-function openMenu(t){tbl=t;kbMenu=0;invOpen=false;invEl.style.display='none';menuOpen=true;down=0;resetMouse();hideCursor();if(!locked)tryLock();rmenu();menu.style.display='block';ov.style.display='none'}
+function openMenu(t){tbl=t;kbMenu=0;invOpen=false;invEl.style.display='none';menuOpen=true;down=0;resetMouse();if(locked)document.exitPointerLock();showCursor();rmenu();menu.style.display='block';ov.style.display='none'}
 function closeMenu(){resetMouse();invOpen=false;invEl.style.display='none';menuOpen=false;menu.style.display='none';ov.style.display='none';playing=true;document.body.classList.add('playing');document.body.classList.remove('show-pointer');hideCursor();lockTries=0;goFullscreen();tryLock();setTimeout(()=>{if(lockWanted()&&!locked)tryLock()},400)}
 menu.onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.classList.contains('x'))return closeMenu();
  const r=RC[+b.dataset.i];r.need.forEach(([a,n])=>take(a,n));add(r.o,r.q);rmenu()};
@@ -592,7 +592,7 @@ function drawInv(){
  '<p style="margin-top:7px">枠をクリックすると選択中のホットバーと入れ替え。E / Esc で閉じる。</p><button class="x" type="button">閉じる（E）</button>'}
 function invEnter(){if(kbInv<27){const tmp=slots[cur];slots[cur]=invSlots[kbInv];invSlots[kbInv]=tmp;draw()}else pick(kbInv-27)}
 function openInv(){invOpen=true;menuOpen=true;down=0;resetMouse();kbInv=27+cur;
- hideCursor();if(!locked)tryLock();
+ if(locked)document.exitPointerLock();showCursor();
  menu.style.display='none';ov.style.display='none';drawInv();invEl.style.display='block'}
 function closeInv(){invOpen=false;menuOpen=false;invEl.style.display='none';ov.style.display='none';
  playing=true;document.body.classList.add('playing');document.body.classList.remove('show-pointer');
@@ -682,9 +682,8 @@ function loop(t){
  requestAnimationFrame(loop);
  const dt=Math.min((t-last)/1000,1/30);last=t;
  assertCursor();
- // Keep retrying pointer lock while playing (incl. craft/inventory) so the
- // mouse cannot fly out; cursor stays hidden the whole time. Paused (ov up)
- // is the only state that does not retry - and the only one showing it.
+ // Keep pointer lock only during gameplay. Inventory and workbench release it
+ // so the visible cursor can move items; pause also leaves it unlocked.
  if(lockWanted()&&!locked&&finePointer()&&Date.now()-lastLockTry>1500)tryLock();
  step();
  if(++fr%30==0){const pcx=Math.floor(P.x/CS),pcz=Math.floor(P.z/CS);
