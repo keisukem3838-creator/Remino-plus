@@ -1,7 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#22d3ee"/><stop offset=".55" stop-color="#4778ff"/><stop offset="1" stop-color="#c026d3"/></linearGradient></defs>
-<rect width="64" height="64" rx="15" fill="#101426"/>
-<path d="M15 48V15h19c10 0 16 5 16 14 0 7-4 12-11 14l12 5H37L25 37v11zm10-20h9c4 0 6-2 6-5s-2-5-6-5h-9z" fill="#fff"/>
-<path d="M11 54c13-7 28-8 43-2" fill="none" stroke="url(#g)" stroke-width="4" stroke-linecap="round"/>
-<path d="M51 8v12M45 14h12" stroke="url(#g)" stroke-width="3.5" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#07132e"/><stop offset="1" stop-color="#101d49"/></linearGradient>
+ <linearGradient id="metal" x2=".2" y2="1"><stop stop-color="#fff"/><stop offset=".45" stop-color="#b9d8ff"/><stop offset="1" stop-color="#4b8cff"/></linearGradient>
+ <linearGradient id="blue" x2="1" y2="1"><stop stop-color="#00f0ff"/><stop offset=".5" stop-color="#126bff"/><stop offset="1" stop-color="#2435b8"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<path d="M62 202 133 91l123 90L379 91l71 111-44 170H106Z" fill="#07132d" stroke="url(#blue)" stroke-width="20" stroke-linejoin="round" filter="url(#glow)"/>
+<path d="m91 192 54-69 111 80 111-80 54 69-32 128H123Z" fill="url(#metal)" stroke="#0a55df" stroke-width="12" stroke-linejoin="round"/>
+<path d="m256 105 31 49-31 48-31-48Z" fill="#00eaff" stroke="#fff" stroke-width="8"/>
+<path d="M95 324Q256 394 417 324l-26 91H121Z" fill="#07132d" stroke="url(#blue)" stroke-width="15"/>
+<text x="256" y="330" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-size="151" font-weight="900" letter-spacing="-12" fill="url(#metal)" stroke="#07143b" stroke-width="13" paint-order="stroke">APP</text>
+<path d="M105 431Q256 473 407 431" fill="none" stroke="#00eaff" stroke-width="12" stroke-linecap="round" filter="url(#glow)"/>
 </svg>
