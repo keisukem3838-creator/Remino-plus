@@ -1,0 +1,3071 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>FrontWARS — リアルタイム地政学領土征服戦略</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: #060b16;
+    font-family: 'Inter', 'Noto Sans JP', sans-serif;
+    color: #e2e8f0;
+  }
+  #gameCanvas {
+    position: fixed; inset: 0; width: 100vw; height: 100vh;
+    display: block; cursor: crosshair; touch-action: none;
+  }
+  .glass {
+    background: rgba(9, 15, 28, 0.86);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.58);
+  }
+  .glass-strong {
+    background: rgba(7, 12, 23, 0.95);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.78);
+  }
+  .custom-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+  .custom-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
+  .custom-scroll::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.55); border-radius: 4px; }
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none;
+    height: 6px; border-radius: 999px; background: rgba(51, 65, 85, 0.9); outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 14px; height: 14px; border-radius: 50%;
+    background: #38bdf8; border: 2px solid #f8fafc; cursor: pointer;
+    box-shadow: 0 0 8px rgba(56, 189, 248, 0.75);
+  }
+  .tool-btn { transition: all 0.14s ease; position: relative; }
+  .tool-btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    border-color: rgba(56, 189, 248, 0.75);
+    background: rgba(30, 41, 59, 0.95);
+  }
+  .tool-btn.active {
+    border-color: #38bdf8;
+    background: rgba(14, 165, 233, 0.3);
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.45);
+  }
+  .tool-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  @keyframes pulseRing {
+    0% { transform: scale(0.96); opacity: 0.85; }
+    50% { transform: scale(1.03); opacity: 1; }
+    100% { transform: scale(0.96); opacity: 0.85; }
+  }
+  .pulse-alert { animation: pulseRing 1.1s infinite; }
+  #radialMenu {
+    position: fixed; pointer-events: none; z-index: 45;
+    transform: translate(-50%, -50%);
+  }
+  .radial-item {
+    position: absolute; pointer-events: auto;
+    width: 60px; height: 60px; margin-left: -30px; margin-top: -30px;
+    border-radius: 9999px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(12, 20, 36, 0.95);
+    border: 1.5px solid rgba(148, 163, 184, 0.38);
+    color: #f8fafc; font-size: 10px; font-weight: 700;
+    cursor: pointer; transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.7);
+  }
+  .radial-item:hover:not(.disabled) {
+    transform: scale(1.14);
+    border-color: #38bdf8;
+    background: rgba(14, 116, 144, 0.96);
+    z-index: 5;
+  }
+  .radial-item.disabled { opacity: 0.38; cursor: not-allowed; filter: grayscale(0.75); }
+  #toastContainer { pointer-events: none; }
+  .toast-msg {
+    animation: toastIn 0.2s ease-out;
+  }
+  @keyframes toastIn {
+    from { opacity: 0; transform: translateY(-8px) scale(0.96); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+</style>
+</head>
+<body>
+
+<!-- Main High-DPI Game Canvas -->
+<canvas id="gameCanvas"></canvas>
+
+<!-- Feedback Toast Container (Zero-Frustration Feedback) -->
+<div id="toastContainer" class="fixed top-14 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-1.5"></div>
+
+<!-- Top-Center Victory Bar & Spawn Banner -->
+<div id="topBanner" class="fixed top-2.5 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-1.5 pointer-events-none">
+  <div id="victoryBarWrap" class="hidden glass rounded-xl px-3.5 py-1.5 flex items-center gap-3 pointer-events-auto">
+    <span class="text-[11px] font-bold text-slate-300 tracking-wide">制覇目標 72%</span>
+    <div class="w-36 sm:w-52 h-2.5 bg-slate-800/90 rounded-full overflow-hidden border border-slate-700">
+      <div id="victoryProgressBar" class="h-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+    </div>
+    <span id="victoryLeaderText" class="text-[11px] font-extrabold text-amber-300 whitespace-nowrap">👑 0.0%</span>
+    <span id="gameClockText" class="text-[11px] font-mono text-slate-400 border-l border-slate-700 pl-2">00:00</span>
+  </div>
+
+  <div id="spawnBanner" class="hidden glass-strong rounded-2xl px-5 py-2.5 flex items-center gap-4 border-sky-400/50 pointer-events-auto pulse-alert">
+    <div class="flex flex-col">
+      <span class="text-sm font-black text-sky-300">📍 建国地点をクリックして即座に開戦</span>
+      <span class="text-[11px] text-slate-300">マップ上の任意の陸地をクリックして首都を配置</span>
+    </div>
+    <div class="text-2xl font-black font-mono text-amber-300" id="spawnTimerText">10s</div>
+    <button id="btnInstantStart" class="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs shadow-lg transition">今すぐ開始</button>
+  </div>
+</div>
+
+<!-- Top-Left Player Command Panel -->
+<div id="hudTopLeft" class="hidden fixed top-2.5 left-2.5 z-30 w-68 sm:w-76 glass rounded-2xl p-3 flex flex-col gap-2">
+  <div class="flex items-center justify-between gap-2">
+    <div class="flex items-center gap-2 min-w-0">
+      <span id="hudNationColor" class="w-3.5 h-3.5 rounded-full ring-2 ring-white/40 shrink-0"></span>
+      <span id="hudNationName" class="font-extrabold text-sm truncate text-white">プレイヤー</span>
+      <span id="hudTraitorBadge" class="hidden text-[10px] px-1.5 py-0.5 rounded bg-rose-600/85 text-white font-bold" title="裏切りペナルティ: 防衛力-50%">💀裏切り</span>
+    </div>
+    <div class="flex items-center gap-1.5">
+      <span id="hudThreatBadge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30" title="国際脅威度（高いと周辺国が包囲網を形成）">⚠️脅威 0</span>
+      <span id="hudTerritoryPct" class="text-xs font-black px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 border border-sky-400/30">0.0%</span>
+    </div>
+  </div>
+
+  <!-- Stats Grid with Economy Hover Breakdown -->
+  <div class="grid grid-cols-2 gap-1.5 text-xs">
+    <div class="relative group bg-slate-900/75 rounded-xl px-2.5 py-1.5 border border-slate-700/60 cursor-help">
+      <div class="text-[10px] text-slate-400 font-semibold flex justify-between">
+        <span>ゴールド</span><span class="text-sky-400 text-[9px]">内訳ⓘ</span>
+      </div>
+      <div class="flex items-baseline justify-between">
+        <span id="hudGold" class="font-extrabold text-amber-300 text-sm">0</span>
+        <span id="hudGoldRate" class="text-[10px] text-emerald-400 font-mono">+0/s</span>
+      </div>
+      <!-- Economy Breakdown Tooltip -->
+      <div class="hidden group-hover:block absolute left-0 top-full mt-1.5 w-52 glass-strong rounded-xl p-2.5 z-50 text-[11px] space-y-1 shadow-2xl">
+        <div class="font-bold text-sky-300 border-b border-slate-700 pb-1">💰 毎秒収支内訳</div>
+        <div class="flex justify-between"><span>領土・労働税収:</span><span id="ecoTax" class="font-mono text-emerald-300">+0/s</span></div>
+        <div class="flex justify-between"><span>工業生産(工場):</span><span id="ecoInd" class="font-mono text-amber-300">+0/s</span></div>
+        <div class="flex justify-between"><span>資源・輸出ボーナス:</span><span id="ecoSyn" class="font-mono text-sky-300">+0/s</span></div>
+        <div class="flex justify-between"><span>直近貿易収入:</span><span id="ecoTrade" class="font-mono text-purple-300">0G</span></div>
+      </div>
+    </div>
+    <div class="bg-slate-900/75 rounded-xl px-2.5 py-1.5 border border-slate-700/60">
+      <div class="text-[10px] text-slate-400 font-semibold">総人口 / 上限</div>
+      <div class="flex items-baseline justify-between">
+        <span id="hudPop" class="font-extrabold text-sky-200 text-sm">0</span>
+        <span id="hudMaxPop" class="text-[10px] text-slate-400 font-mono">/ 0</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Population Split -->
+  <div class="flex flex-col gap-1">
+    <div class="flex justify-between text-[11px] font-bold">
+      <span class="text-rose-300">⚔️ 兵力: <span id="hudTroops">0</span></span>
+      <span class="text-amber-200">👷 労働者: <span id="hudWorkers">0</span></span>
+    </div>
+    <div class="flex items-center gap-2">
+      <span class="text-[10px] text-slate-400 w-10">兵力比</span>
+      <input id="sliderTroopRatio" type="range" min="15" max="95" value="68" class="flex-1">
+      <span id="valTroopRatio" class="text-[11px] font-mono font-bold text-sky-300 w-8 text-right">68%</span>
+    </div>
+  </div>
+
+  <!-- Attack Ratio & Auto-Expand Toggle -->
+  <div class="flex flex-col gap-1.5 pt-1 border-t border-slate-700/60">
+    <div class="flex justify-between items-center text-[11px]">
+      <span class="font-bold text-slate-200">🎯 出撃比率 <span class="text-[10px] text-slate-400">(1-4/Q,E)</span></span>
+      <span id="valAttackRatio" class="font-mono font-extrabold text-rose-300">50%</span>
+    </div>
+    <input id="sliderAttackRatio" type="range" min="10" max="100" step="5" value="50" class="w-full">
+    <div class="grid grid-cols-5 gap-1">
+      <button class="atk-preset text-[10px] font-bold py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600/60" data-val="25">25%</button>
+      <button class="atk-preset text-[10px] font-bold py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600/60" data-val="50">50%</button>
+      <button class="atk-preset text-[10px] font-bold py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600/60" data-val="75">75%</button>
+      <button class="atk-preset text-[10px] font-bold py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600/60" data-val="100">100%</button>
+      <button id="btnAutoExpand" class="text-[10px] font-extrabold py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 transition" title="空き地自動拡張 (Auto-Expand)">自動:OFF</button>
+    </div>
+  </div>
+</div>
+
+<!-- Top-Right Collapsible Geopolitics & Ranking Panel -->
+<div id="hudTopRight" class="hidden fixed top-2.5 right-2.5 z-30 w-60 sm:w-68 glass rounded-2xl p-2.5 flex flex-col gap-1.5 max-h-[50vh]">
+  <div class="flex items-center justify-between px-1">
+    <span class="text-xs font-extrabold text-slate-200 tracking-wide">🌍 地政学・勢力ランキング</span>
+    <div class="flex items-center gap-1.5">
+      <span id="hudAliveCount" class="text-[10px] font-mono text-slate-400">生存: 0</span>
+      <button id="btnCollapseRight" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">▼</button>
+    </div>
+  </div>
+  <div id="rightPanelBody" class="flex flex-col gap-1.5 overflow-hidden">
+    <div id="leaderboardList" class="flex flex-col gap-1 overflow-y-auto custom-scroll pr-0.5 text-[11px] max-h-[34vh]"></div>
+  </div>
+</div>
+
+<!-- Bottom-Left Active Attacks, Urgent Alerts & Geopolitics Ticker -->
+<div id="hudBottomLeft" class="hidden fixed bottom-2.5 left-2.5 z-30 w-72 sm:w-80 flex flex-col gap-2 pointer-events-none">
+  <div id="urgentAlerts" class="flex flex-col gap-1.5 pointer-events-auto"></div>
+  <div id="activeAttacksPanel" class="hidden glass rounded-xl p-2 flex flex-col gap-1.5 max-h-36 overflow-y-auto custom-scroll pointer-events-auto">
+    <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">進行中の攻撃 / 上陸輸送船</div>
+    <div id="activeAttacksList" class="flex flex-col gap-1"></div>
+  </div>
+  <div class="glass rounded-xl p-2 pointer-events-auto">
+    <div class="flex items-center justify-between mb-1">
+      <span class="text-[10px] font-bold text-slate-400">📡 地政学ニュース & 外交ログ</span>
+      <div class="flex gap-1">
+        <button class="quick-emoji text-xs px-1.5 py-0.5 rounded bg-slate-800/90 hover:bg-slate-700" data-emoji="🤝" title="同盟希望">🤝</button>
+        <button class="quick-emoji text-xs px-1.5 py-0.5 rounded bg-slate-800/90 hover:bg-slate-700" data-emoji="⚔️" title="攻撃開始">⚔️</button>
+        <button class="quick-emoji text-xs px-1.5 py-0.5 rounded bg-slate-800/90 hover:bg-slate-700" data-emoji="☢️" title="核警告">☢️</button>
+        <button class="quick-emoji text-xs px-1.5 py-0.5 rounded bg-slate-800/90 hover:bg-slate-700" data-emoji="🆘" title="救援要請">🆘</button>
+      </div>
+    </div>
+    <div id="eventLogList" class="flex flex-col gap-1 max-h-24 overflow-y-auto custom-scroll text-[11px] leading-snug"></div>
+  </div>
+</div>
+
+<!-- Bottom-Center Construction & Strike Toolbar -->
+<div id="hudBottomCenter" class="hidden fixed bottom-2.5 left-1/2 -translate-x-1/2 z-30 glass rounded-2xl p-1.5 flex items-center gap-1 max-w-[95vw] overflow-x-auto custom-scroll">
+  <button id="toolAttack" class="tool-btn active flex flex-col items-center justify-center px-2.5 py-1.5 rounded-xl border border-slate-700/70 min-w-[54px]" data-mode="attack" title="スマート侵攻 / 上陸 (ESC)">
+    <span class="text-base leading-none">⚔️</span>
+    <span class="text-[10px] font-bold mt-0.5">侵攻</span>
+  </button>
+  <div class="w-px h-8 bg-slate-700/70 mx-0.5"></div>
+  <button class="tool-btn flex flex-col items-center justify-center px-2 py-1.5 rounded-xl border border-slate-700/70 min-w-[54px]" data-mode="city" title="都市 [C] - 人口上限+25K・工場接続で税収&成長+20%">
+    <span class="text-base leading-none">🏙️</span>
+    <span class="text-[9px] font-bold mt-0.5">都市[C]</span>
+    <span id="costCity" class="text-[9px] font-mono text-amber-300">100K</span>
+  </button>
+  <button class="tool-btn flex flex-col items-center justify-center px-2 py-1.5 rounded-xl border border-slate-700/70 min-w-[54px]" data-mode="factory" title="工場 [F] - 都市/資源/港と接続で収益・輸出・軍事効率大幅強化">
+    <span class="text-base leading-none">🏭</span>
+    <span class="text-[9px] font-bold mt-0.5">工場[F]</span>
+    <span id="costFactory" class="text-[9px] font-mono text-amber-300">120K</span>
+  </button>
+  <button class="tool-btn flex flex-col items-center justify-center px-2 py-1.5 rounded-xl border border-slate-700/70 min-w-[54px]" data-mode="port" title="港 [P] - 沿岸専用・貿易船発航・工場接続で輸出+60%・輸送船高速化">
+    <span class="text-base leading-none">⚓</span>
+    <span class="text-[9px] font-bold mt-0.5">港[P]</span>
+    <span id="costPort" class="text-[9px] font-mono text-amber-300">110K</span>
+  </button>
+  <button class="tool-btn flex flex-col items-center justify-center px-2 py-1.5 rounded-xl border border-slate-700/70 min-w-[54px]" data-mode="defense" title="防衛拠点 [D] - 防衛力大幅強化(山岳と乗算)">
+    <span class="text-base leading-none">🛡️</span>
+    <span class="text-[9px] font-bold mt-0.5">防衛[D]</span>
+    <span id="costDefense" class="text-[9px] font-mono text-amber-300">50K</span>
+  </button>
+  <button class="tool-btn flex flex-col items-center justify-center px-2 py-1.5 rounded-xl border border-slate-700/70 min-w-[54px]" data-mode="warship" title="軍艦建造 [W] - 通商破壊・シーレーン護衛・敵輸送船撃沈">
+    <span class="text-base leading-none">🚢</span>
+    <span class="text-[9px] font-bold mt-0.5">軍艦[W]</span>
+    <span id="costWarship" class="text-[9px] font-mono text-amber-300">200K</span>
+  </button>
+  <button class="tool-btn flex flex-col items-center justify-center px-2 py-1.5 rounded-xl border border-slate-700/70 min-w-[54px]" data-mode="silo" title="ミサイルサイロ [M] - 核発射拠点">
+    <span class="text-base leading-none">🚀</span>
+    <span class="text-[9px] font-bold mt-0.5">ｻｲﾛ[M]</span>
+    <span id="costSilo" class="text-[9px] font-mono text-amber-300">450K</span>
+  </button>
+  <button class="tool-btn flex flex-col items-center justify-center px-2 py-1.5 rounded-xl border border-slate-700/70 min-w-[54px]" data-mode="sam" title="SAMランチャー [S] - 核弾頭自動迎撃レーダー">
+    <span class="text-base leading-none">📡</span>
+    <span class="text-[9px] font-bold mt-0.5">SAM[S]</span>
+    <span id="costSam" class="text-[9px] font-mono text-amber-300">650K</span>
+  </button>
+  <div class="w-px h-8 bg-slate-700/70 mx-0.5"></div>
+  <button class="tool-btn flex flex-col items-center justify-center px-2 py-1.5 rounded-xl border border-rose-500/40 min-w-[52px]" data-mode="atom" title="原子爆弾 [N] - サイロ必要">
+    <span class="text-base leading-none">☢️</span>
+    <span class="text-[9px] font-bold mt-0.5 text-rose-300">原爆[N]</span>
+    <span class="text-[9px] font-mono text-amber-300">350K</span>
+  </button>
+  <button class="tool-btn flex flex-col items-center justify-center px-2 py-1.5 rounded-xl border border-rose-500/40 min-w-[52px]" data-mode="hydro" title="水素爆弾 - 広域破壊">
+    <span class="text-base leading-none">💥</span>
+    <span class="text-[9px] font-bold mt-0.5 text-rose-300">水爆</span>
+    <span class="text-[9px] font-mono text-amber-300">1.2M</span>
+  </button>
+  <button class="tool-btn flex flex-col items-center justify-center px-2 py-1.5 rounded-xl border border-rose-500/40 min-w-[52px]" data-mode="mirv" title="MIRV - 多弾頭絨毯爆撃">
+    <span class="text-base leading-none">☄️</span>
+    <span class="text-[9px] font-bold mt-0.5 text-rose-300">MIRV</span>
+    <span class="text-[9px] font-mono text-amber-300">3.2M</span>
+  </button>
+</div>
+
+<!-- Bottom-Right Minimap & Utility Bar -->
+<div id="hudBottomRight" class="hidden fixed bottom-2.5 right-2.5 z-30 flex flex-col items-end gap-1.5">
+  <div class="glass rounded-xl p-1 flex items-center gap-1">
+    <button id="btnViewToggle" class="px-2 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-[11px] font-bold text-slate-200" title="政治+インフラ図 / 地形+地政学図 切替 (Space)">🗺️ 政治図</button>
+    <button id="btnSpeedToggle" class="px-2 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-[11px] font-bold text-sky-300" title="速度切替 (0.5x / 1x / 2x)">1x</button>
+    <button id="btnPauseToggle" class="px-2 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-[11px] font-bold text-slate-200" title="一時停止">⏸️</button>
+    <button id="btnAudioToggle" class="px-2 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-[11px] font-bold text-slate-200" title="効果音 ON/OFF">🔊</button>
+    <button id="btnReturnLobby" class="px-2 py-1 rounded-lg bg-rose-900/70 hover:bg-rose-800 text-[11px] font-bold text-rose-200" title="ロビーへ戻る">🏠</button>
+  </div>
+  <div class="glass rounded-xl p-1.5 relative">
+    <canvas id="minimapCanvas" width="216" height="122" class="rounded-lg block cursor-pointer border border-slate-700/80"></canvas>
+  </div>
+</div>
+
+<!-- Floating Hover Inspector / Synergy Preview Tooltip -->
+<div id="hoverTooltip" class="hidden fixed z-40 pointer-events-none glass-strong rounded-xl p-2.5 text-[11px] max-w-xs shadow-2xl border-sky-400/50"></div>
+
+<!-- Context-Sensitive Radial Menu -->
+<div id="radialMenu" class="hidden">
+  <div id="radialHeader" class="hidden absolute -top-28 left-1/2 -translate-x-1/2 whitespace-nowrap px-3 py-1 rounded-xl glass-strong border-sky-400/50 text-xs font-bold text-white shadow-2xl text-center"></div>
+  <div id="radialCenter" class="w-12 h-12 -ml-6 -mt-6 rounded-full bg-slate-900/95 border-2 border-sky-400/70 flex items-center justify-center text-[10px] font-black text-sky-200 shadow-xl pointer-events-auto cursor-pointer" title="閉じる">✕</div>
+  <div id="radialItems"></div>
+  <div id="radialTooltip" class="hidden absolute top-24 left-1/2 -translate-x-1/2 whitespace-nowrap px-3 py-1 rounded-lg bg-slate-950/95 border border-slate-600 text-xs font-bold text-slate-100 shadow-2xl"></div>
+</div>
+
+<!-- Lobby / Match Setup Modal -->
+<div id="lobbyModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-3">
+  <div class="glass-strong rounded-3xl w-full max-w-4xl max-h-[94vh] overflow-y-auto custom-scroll p-5 sm:p-7 flex flex-col gap-5">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700/70 pb-4">
+      <div>
+        <h1 class="text-3xl sm:text-4xl font-black tracking-tight bg-gradient-to-r from-sky-400 via-cyan-200 to-emerald-400 bg-clip-text text-transparent">FrontWARS</h1>
+        <p class="text-xs sm:text-sm text-slate-400 mt-0.5">リアルタイム地政学領土征服・サプライチェーン・海戦＆核戦略シミュレーション</p>
+      </div>
+      <div class="flex items-center gap-2 text-xs text-slate-300 bg-slate-900/80 px-3 py-1.5 rounded-xl border border-slate-700">
+        <span>🎯 勝利条件: <strong class="text-emerald-400">全陸地の72%制覇</strong></span>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-12 gap-5">
+      <div class="md:col-span-7 flex flex-col gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-300 mb-1">国家名 (プレイヤー)</label>
+            <input id="inputPlayerName" type="text" maxlength="16" value="日本帝国" class="w-full px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-600 text-sm font-bold text-white focus:outline-none focus:border-sky-400">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-300 mb-1">AI難易度</label>
+            <div class="grid grid-cols-3 gap-1.5" id="diffSelector">
+              <button class="diff-opt py-2 rounded-xl text-xs font-extrabold border border-sky-400 bg-sky-500/25 text-sky-200" data-diff="normal">標準</button>
+              <button class="diff-opt py-2 rounded-xl text-xs font-extrabold border border-slate-700 bg-slate-900/80 text-slate-300" data-diff="hard">ハード</button>
+              <button class="diff-opt py-2 rounded-xl text-xs font-extrabold border border-slate-700 bg-slate-900/80 text-slate-300" data-diff="master">地政学マスター</button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1.5">国家カラー</label>
+          <div id="colorPicker" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1.5">マップ選択</label>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="mapSelector">
+            <button class="map-opt px-2.5 py-2 rounded-xl text-xs font-extrabold border border-sky-400 bg-sky-500/25 text-sky-200" data-map="world">🌍 世界</button>
+            <button class="map-opt px-2.5 py-2 rounded-xl text-xs font-extrabold border border-slate-700 bg-slate-900/80 text-slate-300" data-map="europe">🏰 ヨーロッパ</button>
+            <button class="map-opt px-2.5 py-2 rounded-xl text-xs font-extrabold border border-slate-700 bg-slate-900/80 text-slate-300" data-map="pangaea">⛰️ パンゲア</button>
+            <button class="map-opt px-2.5 py-2 rounded-xl text-xs font-extrabold border border-slate-700 bg-slate-900/80 text-slate-300" data-map="archipelago">🏝️ 群島</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs font-bold text-slate-300 mb-1">
+            <span>AI国家数</span>
+            <span id="valAiCount" class="text-sky-300 font-mono">16ヶ国</span>
+          </div>
+          <input id="sliderAiCount" type="range" min="8" max="24" value="16" class="w-full">
+        </div>
+      </div>
+
+      <div class="md:col-span-5 flex flex-col gap-3">
+        <div class="bg-slate-900/90 rounded-2xl p-2 border border-slate-700/80">
+          <div class="flex justify-between items-center px-1 mb-1.5">
+            <span class="text-xs font-bold text-slate-300">ライブ地形＆資源プレビュー</span>
+            <button id="btnRegenSeed" class="text-[11px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 font-bold">🎲 再生成</button>
+          </div>
+          <canvas id="lobbyPreviewCanvas" width="320" height="180" class="w-full h-auto rounded-xl border border-slate-700/60 block"></canvas>
+        </div>
+        <div class="bg-slate-900/75 rounded-xl p-3 border border-slate-700/60 text-[11px] text-slate-300 space-y-1">
+          <div class="font-bold text-sky-300 mb-1">✨ スマート操作＆サプライチェーン</div>
+          <div>• <strong>左クリック</strong>: 離れた空き地でも自動誘導侵攻 / 対岸へ自動上陸</div>
+          <div>• <strong>左/右ドラッグ</strong>: スムーズ移動（6px以下は確実にクリック判定）</div>
+          <div>• <strong>右クリック</strong>: 外交・同盟・裏切り・建設ラジアルメニュー</div>
+          <div>• <strong>都市↔工場↔港</strong>: 自動接続で収益・輸出・貿易船が劇的強化！</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex justify-end pt-2 border-t border-slate-700/70">
+      <button id="btnStartMatch" class="w-full sm:w-auto px-8 py-3 rounded-2xl bg-gradient-to-r from-sky-500 to-emerald-500 hover:from-sky-400 hover:to-emerald-400 text-slate-950 font-black text-base shadow-xl shadow-sky-500/25 transition transform hover:scale-[1.02]">
+        ⚔️ 戦場へ出撃する
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- End-of-Match Report Modal -->
+<div id="endModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-3">
+  <div class="glass-strong rounded-3xl w-full max-w-lg p-6 flex flex-col gap-4 text-center">
+    <div id="endTitle" class="text-3xl font-black text-emerald-400">🏆 勝利！</div>
+    <p id="endSubtitle" class="text-sm text-slate-300">世界を制覇しました</p>
+    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-left" id="endStatsGrid"></div>
+    <div class="flex gap-3 pt-2">
+      <button id="btnEndRestart" class="flex-1 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-sm">🔄 同じ設定で再戦</button>
+      <button id="btnEndLobby" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm border border-slate-600">🏠 ロビーへ戻る</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================================
+     1. CONSTANTS & CONFIGURATION
+     ========================================================================= */
+  const MAP_W = 480;
+  const MAP_H = 270;
+  const MAP_SIZE = MAP_W * MAP_H;
+  const VICTORY_RATIO = 0.72;
+  const LINK_RANGE = 42; // Supply chain connection radius (in map tiles)
+
+  // Terrain types
+  const T_DEEP_WATER = 0;
+  const T_COAST_WATER = 1;
+  const T_PLAINS = 2;
+  const T_HIGHLANDS = 3;
+  const T_MOUNTAINS = 4;
+
+  // Terrain combat modifiers: Plains (+20% speed), Mountains (-40% speed, +45% def)
+  const TERRAIN_SPEED = [0, 0, 1.20, 0.85, 0.60];
+  const TERRAIN_DEF   = [1, 1, 1.00, 1.25, 1.45];
+
+  const COLORS = [
+    { name: 'スカイブルー', hex: '#0ea5e9' },
+    { name: 'クリムゾン', hex: '#ef4444' },
+    { name: 'エメラルド', hex: '#10b981' },
+    { name: 'アンバー', hex: '#f59e0b' },
+    { name: 'バイオレット', hex: '#8b5cf6' },
+    { name: 'ローズ', hex: '#f43f5e' },
+    { name: 'シアン', hex: '#06b6d4' },
+    { name: 'ライム', hex: '#84cc16' },
+    { name: 'オレンジ', hex: '#f97316' },
+    { name: 'インディゴ', hex: '#6366f1' }
+  ];
+
+  const AI_COLORS = [
+    '#e11d48','#2563eb','#059669','#d97706','#7c3aed','#db2777','#0891b2','#65a30d',
+    '#ea580c','#4f46e5','#c026d3','#0d9488','#dc2626','#0284c7','#16a34a','#ca8a04',
+    '#9333ea','#be185d','#0e7490','#4d7c0f','#c2410c','#4338ca','#a21caf','#0f766e'
+  ];
+
+  const AI_NAMES = [
+    '大西洋連邦','北欧連合','東亜共和国','地中海帝国','南米同盟','アルプス公国',
+    '黒海連邦','紅海王国','太平洋連合','サハラ首長国','シベリア連邦','イベリア王国',
+    'ブリタニア','ガリア共和国','ゲルマニア','ローマ帝国','ビザンツ','ペルシア',
+    'マウリヤ','モンゴル汗国','アンデス連邦','アステカ','コンゴ王国','オーストラリア'
+  ];
+
+  const TRAITS = {
+    expansion: { label: '拡張主義', icon: '⚔️' },
+    maritime:  { label: '商業海洋', icon: '⚓' },
+    fortress:  { label: '要塞防衛', icon: '🛡️' },
+    diplomat:  { label: '外交謀略', icon: '🎭' }
+  };
+
+  const BUILDING_DEFS = {
+    city:    { name: '都市',           icon: '🏙️', baseCost: 100000, scale: 1.24, radius: 0 },
+    factory: { name: '工場',           icon: '🏭', baseCost: 120000, scale: 1.24, radius: 0 },
+    port:    { name: '港',             icon: '⚓', baseCost: 110000, scale: 1.24, radius: 0, coastal: true },
+    defense: { name: '防衛拠点',       icon: '🛡️', baseCost: 50000,  scale: 1.20, radius: 19 },
+    silo:    { name: 'ミサイルサイロ', icon: '🚀', baseCost: 450000, scale: 1.32, radius: 0 },
+    sam:     { name: 'SAMランチャー',  icon: '📡', baseCost: 650000, scale: 1.32, radius: 36 }
+  };
+
+  const WARSHIP_BASE_COST = 200000;
+  const NUKE_DEFS = {
+    atom:  { name: '原子爆弾', cost: 350000,  radius: 13, speed: 60, interceptChance: 0.80, color: '#facc15' },
+    hydro: { name: '水素爆弾', cost: 1200000, radius: 24, speed: 48, interceptChance: 0.65, color: '#fb923c' },
+    mirv:  { name: 'MIRV',     cost: 3200000, radius: 11, speed: 54, interceptChance: 0.55, color: '#f43f5e' }
+  };
+
+  /* =========================================================================
+     2. WEB AUDIO SYNTHESIS ENGINE
+     ========================================================================= */
+  class SoundEngine {
+    constructor() { this.ctx = null; this.muted = false; }
+    init() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) this.ctx = new AudioCtx();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+    }
+    play(type) {
+      if (this.muted) return;
+      this.init();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = (freq, endFreq, dur, wave = 'sine', vol = 0.07) => {
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        o.type = wave;
+        o.frequency.setValueAtTime(freq, now);
+        if (endFreq !== freq) o.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+        g.gain.setValueAtTime(vol, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        o.connect(g); g.connect(this.ctx.destination);
+        o.start(now); o.stop(now + dur);
+      };
+      const noise = (dur, vol = 0.11, lpFreq = 900) => {
+        const bufSize = Math.floor(this.ctx.sampleRate * dur);
+        const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(lpFreq, now);
+        filter.frequency.exponentialRampToValueAtTime(80, now + dur);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(vol, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        src.connect(filter); filter.connect(g); g.connect(this.ctx.destination);
+        src.start(now);
+      };
+
+      switch (type) {
+        case 'click': osc(540, 360, 0.045, 'triangle', 0.045); break;
+        case 'error': osc(220, 140, 0.12, 'sawtooth', 0.05); break;
+        case 'build': osc(340, 680, 0.12, 'triangle', 0.075); break;
+        case 'gold':  osc(880, 1320, 0.14, 'sine', 0.05); break;
+        case 'attack': osc(190, 115, 0.09, 'sawtooth', 0.05); break;
+        case 'cannon': noise(0.11, 0.06, 1200); osc(140, 50, 0.1, 'square', 0.035); break;
+        case 'sam': osc(1100, 1850, 0.1, 'sine', 0.055); break;
+        case 'intercept': noise(0.15, 0.09, 2200); osc(600, 180, 0.14, 'triangle', 0.055); break;
+        case 'nukeAlarm':
+          osc(620, 920, 0.25, 'sawtooth', 0.065);
+          setTimeout(() => { if (!this.muted && this.ctx) osc(620, 920, 0.25, 'sawtooth', 0.065); }, 300);
+          break;
+        case 'nukeBoom':
+          noise(1.0, 0.2, 600);
+          osc(90, 24, 0.85, 'sine', 0.16);
+          break;
+        case 'ally':
+          osc(523, 659, 0.14, 'sine', 0.065);
+          setTimeout(() => { if (!this.muted && this.ctx) osc(659, 784, 0.16, 'sine', 0.065); }, 110);
+          break;
+      }
+    }
+  }
+  const sfx = new SoundEngine();
+
+  /* =========================================================================
+     3. HIGH-RESOLUTION PROCEDURAL MAP & STRATEGIC RESOURCES GENERATOR
+     ========================================================================= */
+  function mulberry32(a) {
+    return function() {
+      let t = a += 0x6D2B79F5;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  class ValueNoise2D {
+    constructor(seed) {
+      const rand = mulberry32(seed);
+      this.perm = new Uint8Array(512);
+      this.vals = new Float32Array(256);
+      for (let i = 0; i < 256; i++) { this.perm[i] = i; this.vals[i] = rand(); }
+      for (let i = 255; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        const tmp = this.perm[i]; this.perm[i] = this.perm[j]; this.perm[j] = tmp;
+      }
+      for (let i = 0; i < 256; i++) this.perm[i + 256] = this.perm[i];
+    }
+    fade(t) { return t * t * t * (t * (t * 6 - 15) + 10); }
+    noise(x, y) {
+      const xi = Math.floor(x) & 255, yi = Math.floor(y) & 255;
+      const xf = x - Math.floor(x), yf = y - Math.floor(y);
+      const u = this.fade(xf), v = this.fade(yf);
+      const aa = this.vals[this.perm[this.perm[xi] + yi]];
+      const ab = this.vals[this.perm[this.perm[xi] + yi + 1]];
+      const ba = this.vals[this.perm[this.perm[xi + 1] + yi]];
+      const bb = this.vals[this.perm[this.perm[xi + 1] + yi + 1]];
+      return (aa + u * (ba - aa)) + v * ((ab + u * (bb - ab)) - (aa + u * (ba - aa)));
+    }
+    fbm(x, y, octaves = 4) {
+      let val = 0, amp = 0.5, freq = 1, max = 0;
+      for (let i = 0; i < octaves; i++) {
+        val += this.noise(x * freq, y * freq) * amp;
+        max += amp; amp *= 0.5; freq *= 2.05;
+      }
+      return val / max;
+    }
+  }
+
+  function pointInPoly(px, py, poly) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+      if (((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi + 1e-9) + xi)) inside = !inside;
+    }
+    return inside;
+  }
+  function distToSegment(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1, dy = y2 - y1, l2 = dx * dx + dy * dy;
+    if (l2 === 0) return Math.hypot(px - x1, py - y1);
+    const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / l2));
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  }
+  function polySignedDist(px, py, poly) {
+    let minD = 999;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const d = distToSegment(px, py, poly[j][0], poly[j][1], poly[i][0], poly[i][1]);
+      if (d < minD) minD = d;
+    }
+    return pointInPoly(px, py, poly) ? minD : -minD;
+  }
+
+  const MAP_TEMPLATES = {
+    world: {
+      polys: [
+        [[0.05,0.14],[0.15,0.11],[0.26,0.14],[0.30,0.22],[0.27,0.34],[0.22,0.42],[0.24,0.49],[0.21,0.52],[0.16,0.46],[0.13,0.36],[0.09,0.26]],
+        [[0.31,0.06],[0.41,0.06],[0.40,0.16],[0.34,0.19],[0.30,0.13]],
+        [[0.23,0.53],[0.30,0.54],[0.35,0.63],[0.33,0.74],[0.28,0.88],[0.25,0.89],[0.23,0.75],[0.21,0.62]],
+        [[0.44,0.17],[0.52,0.12],[0.59,0.14],[0.60,0.27],[0.56,0.33],[0.50,0.33],[0.45,0.31],[0.43,0.25]],
+        [[0.43,0.20],[0.45,0.20],[0.45,0.25],[0.43,0.25]],
+        [[0.44,0.36],[0.54,0.36],[0.59,0.43],[0.62,0.52],[0.58,0.66],[0.54,0.79],[0.49,0.78],[0.47,0.63],[0.42,0.52],[0.41,0.43]],
+        [[0.61,0.66],[0.63,0.66],[0.62,0.75],[0.60,0.74]],
+        [[0.59,0.12],[0.76,0.11],[0.91,0.15],[0.93,0.26],[0.86,0.38],[0.80,0.47],[0.73,0.49],[0.69,0.44],[0.63,0.43],[0.59,0.34]],
+        [[0.88,0.26],[0.91,0.25],[0.90,0.34],[0.87,0.35]],
+        [[0.77,0.52],[0.84,0.53],[0.85,0.58],[0.78,0.58]],
+        [[0.79,0.64],[0.89,0.63],[0.92,0.73],[0.88,0.82],[0.79,0.80],[0.77,0.71]]
+      ],
+      mountains: [[0.14,0.26,0.18,0.42,0.035],[0.24,0.57,0.26,0.84,0.025],[0.49,0.26,0.54,0.27,0.022],[0.67,0.33,0.79,0.35,0.042]]
+    },
+    europe: {
+      polys: [
+        [[0.10,0.60],[0.24,0.58],[0.25,0.76],[0.11,0.79],[0.08,0.70]],
+        [[0.22,0.44],[0.42,0.38],[0.62,0.30],[0.88,0.20],[0.96,0.58],[0.84,0.70],[0.66,0.66],[0.54,0.74],[0.45,0.62],[0.32,0.60],[0.22,0.58]],
+        [[0.18,0.26],[0.27,0.25],[0.29,0.42],[0.19,0.43]],
+        [[0.11,0.33],[0.16,0.33],[0.16,0.41],[0.11,0.41]],
+        [[0.41,0.58],[0.47,0.59],[0.53,0.75],[0.49,0.79],[0.43,0.68]],
+        [[0.38,0.08],[0.56,0.06],[0.62,0.24],[0.50,0.30],[0.40,0.26]],
+        [[0.68,0.74],[0.94,0.72],[0.95,0.88],[0.67,0.86]],
+        [[0.06,0.86],[0.42,0.85],[0.46,0.96],[0.05,0.96]]
+      ],
+      mountains: [[0.37,0.54,0.52,0.54,0.045],[0.56,0.52,0.66,0.58,0.035],[0.42,0.12,0.48,0.25,0.035]]
+    },
+    pangaea: {
+      polys: [[[0.18,0.18],[0.45,0.10],[0.76,0.15],[0.88,0.35],[0.84,0.68],[0.65,0.86],[0.32,0.88],[0.14,0.70],[0.12,0.42]]],
+      mountains: [[0.30,0.25,0.46,0.65,0.045],[0.58,0.22,0.72,0.55,0.045],[0.36,0.72,0.64,0.74,0.035]]
+    },
+    archipelago: {
+      polys: [
+        [[0.10,0.16],[0.24,0.14],[0.26,0.30],[0.12,0.32]],
+        [[0.34,0.12],[0.50,0.15],[0.48,0.32],[0.33,0.28]],
+        [[0.62,0.14],[0.82,0.16],[0.84,0.34],[0.64,0.32]],
+        [[0.14,0.44],[0.30,0.42],[0.32,0.62],[0.15,0.60]],
+        [[0.42,0.42],[0.58,0.40],[0.60,0.60],[0.44,0.62]],
+        [[0.70,0.44],[0.88,0.46],[0.86,0.66],[0.68,0.64]],
+        [[0.18,0.72],[0.38,0.70],[0.36,0.88],[0.16,0.86]],
+        [[0.52,0.72],[0.76,0.74],[0.74,0.89],[0.50,0.87]]
+      ],
+      mountains: [[0.46,0.46,0.54,0.56,0.03],[0.70,0.20,0.78,0.28,0.03]]
+    }
+  };
+
+  function generateMapData(mapId, seed) {
+    const noise1 = new ValueNoise2D(seed);
+    const noise2 = new ValueNoise2D(seed + 1337);
+    const rand = mulberry32(seed + 4242);
+    const tmpl = MAP_TEMPLATES[mapId] || MAP_TEMPLATES.world;
+
+    const elevation = new Float32Array(MAP_SIZE);
+    const terrain = new Uint8Array(MAP_SIZE);
+    const baseTerrainRGB = new Uint32Array(MAP_SIZE);
+
+    for (let y = 0; y < MAP_H; y++) {
+      const ny = y / MAP_H;
+      for (let x = 0; x < MAP_W; x++) {
+        const nx = x / MAP_W;
+        const idx = y * MAP_W + x;
+
+        let maxSD = -999;
+        for (let p = 0; p < tmpl.polys.length; p++) {
+          const sd = polySignedDist(nx, ny, tmpl.polys[p]);
+          if (sd > maxSD) maxSD = sd;
+        }
+        const nCoast = (noise1.fbm(nx * 10, ny * 6, 4) - 0.5) * 0.10;
+        let elev = maxSD * 5.2 + nCoast * 4.0;
+        if (mapId === 'pangaea') {
+          const dSea = Math.hypot((nx - 0.52) * 1.4, ny - 0.48);
+          if (dSea < 0.14) elev -= (0.14 - dSea) * 5.5;
+        }
+        let mBoost = 0;
+        for (let m = 0; m < tmpl.mountains.length; m++) {
+          const [x1, y1, x2, y2, w] = tmpl.mountains[m];
+          const d = distToSegment(nx, ny, x1, y1, x2, y2);
+          if (d < w) { const f = 1 - d / w; mBoost = Math.max(mBoost, f * f * 0.95); }
+        }
+        const detail = noise2.fbm(nx * 18, ny * 11, 4);
+        elev = elev > 0 ? elev * 0.55 + detail * 0.42 + mBoost : elev * 0.75 + (detail - 0.5) * 0.12;
+        elevation[idx] = elev;
+
+        if (elev <= 0) terrain[idx] = elev > -0.14 ? T_COAST_WATER : T_DEEP_WATER;
+        else if (elev > 0.78) terrain[idx] = T_MOUNTAINS;
+        else if (elev > 0.48) terrain[idx] = T_HIGHLANDS;
+        else terrain[idx] = T_PLAINS;
+      }
+    }
+
+    let landCount = 0;
+    for (let y = 0; y < MAP_H; y++) {
+      for (let x = 0; x < MAP_W; x++) {
+        const idx = y * MAP_W + x;
+        const t = terrain[idx], e = elevation[idx];
+        let r, g, b;
+        if (t <= T_COAST_WATER) {
+          const depth = Math.max(0, Math.min(1, -e * 1.6));
+          r = Math.round(24 - depth * 15);
+          g = Math.round(68 - depth * 40);
+          b = Math.round(118 - depth * 54);
+          if (t === T_COAST_WATER) { r += 12; g += 24; b += 26; }
+        } else {
+          landCount++;
+          const eL = x > 0 ? elevation[idx - 1] : e;
+          const eU = y > 0 ? elevation[idx - MAP_W] : e;
+          const shade = Math.max(0.74, Math.min(1.26, 1.0 + ((e - eL) + (e - eU)) * 3.1));
+          if (t === T_PLAINS) { r = 122; g = 164; b = 108; }
+          else if (t === T_HIGHLANDS) { r = 148; g = 142; b = 100; }
+          else { r = e > 1.05 ? 228 : 132; g = e > 1.05 ? 236 : 126; b = e > 1.05 ? 244 : 124; }
+          r = Math.min(255, Math.max(0, Math.round(r * shade)));
+          g = Math.min(255, Math.max(0, Math.round(g * shade)));
+          b = Math.min(255, Math.max(0, Math.round(b * shade)));
+        }
+        baseTerrainRGB[idx] = (255 << 24) | (b << 16) | (g << 8) | r;
+      }
+    }
+
+    const isCoastalLand = new Uint8Array(MAP_SIZE);
+    for (let y = 1; y < MAP_H - 1; y++) {
+      for (let x = 1; x < MAP_W - 1; x++) {
+        const idx = y * MAP_W + x;
+        if (terrain[idx] >= T_PLAINS) {
+          if (terrain[idx - 1] <= T_COAST_WATER || terrain[idx + 1] <= T_COAST_WATER ||
+              terrain[idx - MAP_W] <= T_COAST_WATER || terrain[idx + MAP_W] <= T_COAST_WATER) {
+            isCoastalLand[idx] = 1;
+          }
+        }
+      }
+    }
+
+    // Generate Strategic Resource Nodes (Oil, Rare Minerals, Trade Chokepoints)
+    const resources = [];
+    const resTypes = [
+      { kind: 'oil',   icon: '🛢️', name: '戦略油田',     color: '#f59e0b', desc: '工場収益+50%・軍艦/進軍効率UP' },
+      { kind: 'ore',   icon: '💎', name: '希少鉱脈',     color: '#38bdf8', desc: '工場収益+50%・建設コスト割引' },
+      { kind: 'strait',icon: '⚓', name: '交易要衝海峡', color: '#a855f7', desc: '港貿易価値+40%・毎秒税収ボーナス' }
+    ];
+    for (let tries = 0; tries < 500 && resources.length < 18; tries++) {
+      const rx = 14 + Math.floor(rand() * (MAP_W - 28));
+      const ry = 14 + Math.floor(rand() * (MAP_H - 28));
+      const idx = ry * MAP_W + rx;
+      if (terrain[idx] < T_PLAINS) continue;
+      if (resources.some(r => Math.hypot(r.x - rx, r.y - ry) < 42)) continue;
+      let rt;
+      if (isCoastalLand[idx] && rand() < 0.45) rt = resTypes[2];
+      else if (terrain[idx] >= T_HIGHLANDS) rt = resTypes[1];
+      else rt = resTypes[0];
+      resources.push({ id: resources.length + 1, x: rx, y: ry, ...rt });
+    }
+
+    return { elevation, terrain, baseTerrainRGB, isCoastalLand, landCount, resources };
+  }
+
+  /* =========================================================================
+     4. UTILITIES & CANVAS SETUP
+     ========================================================================= */
+  function hexToRgb(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function fmtNum(n) {
+    if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
+    if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+    return Math.floor(n).toString();
+  }
+  function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const minimapCanvas = document.getElementById('minimapCanvas');
+  const mctx = minimapCanvas.getContext('2d');
+
+  const mapOffscreen = document.createElement('canvas');
+  mapOffscreen.width = MAP_W; mapOffscreen.height = MAP_H;
+  const mapOffCtx = mapOffscreen.getContext('2d');
+  const mapImgData = mapOffCtx.createImageData(MAP_W, MAP_H);
+  const mapPixels32 = new Uint32Array(mapImgData.data.buffer);
+
+  const settings = {
+    playerName: '日本帝国',
+    playerColor: COLORS[0].hex,
+    mapId: 'world',
+    aiCount: 16,
+    difficulty: 'normal',
+    speed: 1,
+    seed: Math.floor(Math.random() * 999999)
+  };
+
+  let G = null;
+  let activeTool = 'attack';
+  let viewMode = 'political'; // 'political' | 'geopolitics'
+  let paused = false;
+  let autoExpand = false;
+  let radialState = null;
+
+  // Camera & Precision Pointer State
+  const cam = {
+    x: MAP_W / 2, y: MAP_H / 2, zoom: 2.0, minZoom: 0.8, maxZoom: 8.5,
+    dragging: false, dragButton: -1, dragStartX: 0, dragStartY: 0, lastX: 0, lastY: 0,
+    dragDist: 0, leftDown: false, holdTimer: 0,
+    mouseX: 0, mouseY: 0, worldTx: -1, worldTy: -1,
+    keys: {}
+  };
+
+  function screenToWorld(sx, sy) {
+    const dpr = window.devicePixelRatio || 1;
+    const vw = canvas.width / dpr, vh = canvas.height / dpr;
+    const wx = (sx - vw / 2) / cam.zoom + cam.x;
+    const wy = (sy - vh / 2) / cam.zoom + cam.y;
+    return { x: wx, y: wy, tx: Math.floor(wx), ty: Math.floor(wy) };
+  }
+  function worldToScreen(wx, wy) {
+    const dpr = window.devicePixelRatio || 1;
+    const vw = canvas.width / dpr, vh = canvas.height / dpr;
+    return { x: (wx - cam.x) * cam.zoom + vw / 2, y: (wy - cam.y) * cam.zoom + vh / 2 };
+  }
+  function fitCameraToMap() {
+    const dpr = window.devicePixelRatio || 1;
+    const vw = canvas.width / dpr, vh = canvas.height / dpr;
+    cam.zoom = Math.max(0.85, Math.min(vw / MAP_W, vh / MAP_H) * 0.96);
+    cam.x = MAP_W / 2; cam.y = MAP_H / 2;
+  }
+
+  /* =========================================================================
+     5. FAST WATER PATHFINDING (120x68 NAV GRID)
+     ========================================================================= */
+  const NAV_SCALE = 4;
+  const NAV_W = Math.ceil(MAP_W / NAV_SCALE);
+  const NAV_H = Math.ceil(MAP_H / NAV_SCALE);
+
+  function buildNavWaterGrid(terrain) {
+    const grid = new Uint8Array(NAV_W * NAV_H);
+    for (let ny = 0; ny < NAV_H; ny++) {
+      for (let nx = 0; nx < NAV_W; nx++) {
+        let hasWater = false;
+        for (let dy = 0; dy < NAV_SCALE && !hasWater; dy++) {
+          const y = ny * NAV_SCALE + dy; if (y >= MAP_H) continue;
+          for (let dx = 0; dx < NAV_SCALE; dx++) {
+            const x = nx * NAV_SCALE + dx; if (x >= MAP_W) continue;
+            if (terrain[y * MAP_W + x] <= T_COAST_WATER) { hasWater = true; break; }
+          }
+        }
+        grid[ny * NAV_W + nx] = hasWater ? 1 : 0;
+      }
+    }
+    return grid;
+  }
+
+  function findWaterPath(sx, sy, ex, ey) {
+    const startX = clamp(Math.floor(sx / NAV_SCALE), 0, NAV_W - 1);
+    const startY = clamp(Math.floor(sy / NAV_SCALE), 0, NAV_H - 1);
+    const endX = clamp(Math.floor(ex / NAV_SCALE), 0, NAV_W - 1);
+    const endY = clamp(Math.floor(ey / NAV_SCALE), 0, NAV_H - 1);
+
+    const grid = G.navWater;
+    const visited = new Uint8Array(NAV_W * NAV_H);
+    const parent = new Int32Array(NAV_W * NAV_H).fill(-1);
+    const q = new Int32Array(NAV_W * NAV_H);
+    let head = 0, tail = 0;
+    const sIdx = startY * NAV_W + startX, eIdx = endY * NAV_W + endX;
+    visited[sIdx] = 1; q[tail++] = sIdx;
+
+    const dirs = [-1, 1, -NAV_W, NAV_W, -NAV_W - 1, -NAV_W + 1, NAV_W - 1, NAV_W + 1];
+    let found = false;
+    while (head < tail) {
+      const cur = q[head++];
+      if (cur === eIdx) { found = true; break; }
+      const cx = cur % NAV_W;
+      for (let d = 0; d < 8; d++) {
+        const nxt = cur + dirs[d];
+        if (nxt < 0 || nxt >= NAV_W * NAV_H || visited[nxt]) continue;
+        if (Math.abs((nxt % NAV_W) - cx) > 1) continue;
+        if (grid[nxt] === 1 || nxt === eIdx) { visited[nxt] = 1; parent[nxt] = cur; q[tail++] = nxt; }
+      }
+    }
+    if (!found) return null;
+    const path = [];
+    let cur = eIdx;
+    while (cur !== -1) {
+      path.push({ x: (cur % NAV_W) * NAV_SCALE + 2, y: ((cur / NAV_W) | 0) * NAV_SCALE + 2 });
+      cur = parent[cur];
+    }
+    path.reverse();
+    path[0] = { x: sx, y: sy }; path[path.length - 1] = { x: ex, y: ey };
+    return path;
+  }
+
+  /* =========================================================================
+     6. SUPPLY CHAIN & INFRASTRUCTURE SYNERGY ENGINE
+     ========================================================================= */
+  function recomputeSupplyChains() {
+    if (!G) return;
+    G.supplyLinks = [];
+
+    // Reset per-building synergy state
+    for (const b of G.buildings) {
+      b.linkedCities = 0;
+      b.linkedFactories = 0;
+      b.linkedPorts = 0;
+      b.linkedResources = 0;
+      b.blockaded = false;
+      b.income = 0;
+    }
+
+    // Check naval blockade on ports (enemy warship within 24 tiles)
+    for (const b of G.buildings) {
+      if (b.type !== 'port') continue;
+      const own = G.nations[b.ownerId];
+      for (const s of G.ships) {
+        if (s.type === 'warship' && s.ownerId !== b.ownerId && (!own || !own.allies.has(s.ownerId))) {
+          if (Math.hypot(s.x - b.x, s.y - b.y) <= 24) { b.blockaded = true; break; }
+        }
+      }
+    }
+
+    // Connect same-nation buildings within LINK_RANGE
+    for (let i = 0; i < G.buildings.length; i++) {
+      const a = G.buildings[i];
+      // Connect to nearby owned strategic resources
+      if (a.type === 'factory' || a.type === 'port') {
+        for (const r of G.map.resources) {
+          if (G.owner[r.y * MAP_W + r.x] === a.ownerId && Math.hypot(a.x - r.x, a.y - r.y) <= LINK_RANGE) {
+            a.linkedResources++;
+            G.supplyLinks.push({ x1: a.x, y1: a.y, x2: r.x, y2: r.y, ownerId: a.ownerId, kind: 'resource', blockaded: false });
+          }
+        }
+      }
+      for (let j = i + 1; j < G.buildings.length; j++) {
+        const b = G.buildings[j];
+        if (a.ownerId !== b.ownerId) continue;
+        if (Math.hypot(a.x - b.x, a.y - b.y) > LINK_RANGE) continue;
+
+        const pair = [a.type, b.type].sort().join('-');
+        const validPairs = ['city-factory', 'factory-port', 'city-port', 'defense-factory', 'factory-sam', 'factory-silo'];
+        if (!validPairs.includes(pair)) continue;
+
+        if (a.type === 'city') b.linkedCities++;
+        if (b.type === 'city') a.linkedCities++;
+        if (a.type === 'factory') b.linkedFactories++;
+        if (b.type === 'factory') a.linkedFactories++;
+        if (a.type === 'port') b.linkedPorts++;
+        if (b.type === 'port') a.linkedPorts++;
+
+        const isBlockaded = (a.type === 'port' && a.blockaded) || (b.type === 'port' && b.blockaded);
+        G.supplyLinks.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, ownerId: a.ownerId, kind: pair, blockaded: isBlockaded });
+      }
+    }
+
+    // Compute per-building & per-nation economy output
+    for (const b of G.buildings) {
+      if (b.type === 'factory') {
+        const cityMult = 1 + Math.min(3, b.linkedCities) * 0.35;
+        const resMult = 1 + b.linkedResources * 0.50;
+        const hasActivePort = b.linkedPorts > 0 && !G.supplyLinks.some(l => l.blockaded && ((l.x1 === b.x && l.y1 === b.y) || (l.x2 === b.x && l.y2 === b.y)));
+        const portMult = hasActivePort ? 1.30 : 1.0;
+        b.income = Math.round(1400 * cityMult * resMult * portMult);
+      } else if (b.type === 'city') {
+        b.income = Math.round(450 * (1 + b.linkedFactories * 0.20));
+      } else if (b.type === 'port') {
+        b.income = b.blockaded ? 0 : Math.round(300 * (1 + b.linkedFactories * 0.30));
+      }
+    }
+  }
+
+  function previewSynergyAt(nationId, type, tx, ty) {
+    const links = [];
+    let cities = 0, factories = 0, ports = 0, resources = 0;
+    for (const b of G.buildings) {
+      if (b.ownerId !== nationId) continue;
+      if (Math.hypot(b.x - tx, b.y - ty) > LINK_RANGE) continue;
+      const pair = [type, b.type].sort().join('-');
+      if (['city-factory', 'factory-port', 'city-port', 'defense-factory', 'factory-sam', 'factory-silo'].includes(pair)) {
+        links.push({ x: b.x, y: b.y, type: b.type });
+        if (b.type === 'city') cities++;
+        if (b.type === 'factory') factories++;
+        if (b.type === 'port') ports++;
+      }
+    }
+    if (type === 'factory' || type === 'port') {
+      for (const r of G.map.resources) {
+        if (G.owner[r.y * MAP_W + r.x] === nationId && Math.hypot(r.x - tx, r.y - ty) <= LINK_RANGE) {
+          resources++;
+          links.push({ x: r.x, y: r.y, type: 'resource' });
+        }
+      }
+    }
+    return { links, cities, factories, ports, resources };
+  }
+
+  /* =========================================================================
+     7. MATCH INITIALIZATION & SPAWN SYSTEM
+     ========================================================================= */
+  function createNation(id, name, hex, isPlayer, traitKey) {
+    const [r, g, b] = hexToRgb(hex);
+    return {
+      id, name, color: hex, rgb: [r, g, b],
+      isPlayer, trait: traitKey,
+      alive: true, spawned: false, spawnX: -1, spawnY: -1,
+      tiles: 0, sumX: 0, sumY: 0,
+      gold: 75000, goldRate: 0,
+      ecoTax: 0, ecoInd: 0, ecoSyn: 0, recentTrade: 0,
+      pop: 2000, troopRatio: 0.68, attackRatio: 0.50,
+      threat: 0, // Geopolitical Threat / Aggressive Expansion (0..100)
+      allies: new Set(),
+      embargoes: new Set(),
+      napUntil: {}, // Non-Aggression Pact timer
+      traitorUntil: 0,
+      tradeBlockedUntil: {},
+      buildingsCount: { city: 0, defense: 0, port: 0, factory: 0, silo: 0, sam: 0 },
+      warshipCount: 0,
+      stats: { kills: 0, built: 0, nukes: 0, goldEarned: 0, alliances: 0 }
+    };
+  }
+
+  function startNewMatch() {
+    const map = generateMapData(settings.mapId, settings.seed);
+    const navWater = buildNavWaterGrid(map.terrain);
+
+    const nations = [null];
+    const player = createNation(1, settings.playerName.trim() || 'プレイヤー', settings.playerColor, true, 'expansion');
+    nations.push(player);
+
+    const traitKeys = Object.keys(TRAITS);
+    const usedNames = new Set([player.name]);
+    for (let i = 0; i < settings.aiCount; i++) {
+      let nm = AI_NAMES[i % AI_NAMES.length];
+      if (usedNames.has(nm)) nm += ' ' + (i + 1);
+      usedNames.add(nm);
+      let col = AI_COLORS[i % AI_COLORS.length];
+      if (col.toLowerCase() === player.color.toLowerCase()) col = AI_COLORS[(i + 11) % AI_COLORS.length];
+      nations.push(createNation(i + 2, nm, col, false, traitKeys[i % traitKeys.length]));
+    }
+
+    G = {
+      phase: 'spawn', spawnTimer: 10.0, time: 0,
+      map, navWater,
+      owner: new Uint16Array(MAP_SIZE),
+      fallout: new Float32Array(MAP_SIZE),
+      nations, playerId: 1,
+      attacks: [], buildings: [], supplyLinks: [], ships: [],
+      missiles: [], samMissiles: [], particles: [], shockwaves: [],
+      clickRipples: [], pings: [], floatingEmojis: [], allianceRequests: [],
+      dirtyMap: true, lastTickAccum: 0, aiThinkAccum: 0, tradeSpawnAccum: 0, autoExpandAccum: 0,
+      nextEntityId: 1
+    };
+
+    // Place well-spaced AI spawn points
+    const landCands = [];
+    for (let y = 8; y < MAP_H - 8; y += 3) {
+      for (let x = 8; x < MAP_W - 8; x += 3) {
+        if (map.terrain[y * MAP_W + x] === T_PLAINS || map.terrain[y * MAP_W + x] === T_HIGHLANDS) landCands.push([x, y]);
+      }
+    }
+    const chosen = [];
+    for (let i = 2; i < nations.length; i++) {
+      let best = null, bestD = -1;
+      for (let tries = 0; tries < 40; tries++) {
+        const c = landCands[Math.floor(Math.random() * landCands.length)];
+        if (!c) break;
+        let minD = 9999;
+        for (const ch of chosen) { const d = Math.hypot(c[0] - ch[0], c[1] - ch[1]); if (d < minD) minD = d; }
+        if (minD > bestD) { bestD = minD; best = c; }
+      }
+      if (best) { nations[i].spawnX = best[0]; nations[i].spawnY = best[1]; chosen.push(best); }
+    }
+    if (landCands.length > 0) {
+      const pCand = landCands[Math.floor(Math.random() * landCands.length)];
+      player.spawnX = pCand[0]; player.spawnY = pCand[1];
+    }
+
+    paused = false; autoExpand = false; activeTool = 'attack';
+    updateToolButtons(); updateAutoExpandBtn(); closeRadialMenu();
+    document.getElementById('lobbyModal').classList.add('hidden');
+    document.getElementById('endModal').classList.add('hidden');
+    showHUD(true);
+    document.getElementById('spawnBanner').classList.remove('hidden');
+    document.getElementById('victoryBarWrap').classList.add('hidden');
+    document.getElementById('eventLogList').innerHTML = '';
+    document.getElementById('urgentAlerts').innerHTML = '';
+    addLog('📍 マップ上の陸地をクリックして建国してください（即座に開戦できます）', 'text-sky-300');
+    fitCameraToMap();
+    rebuildMapPixels();
+  }
+
+  function claimInitialTerritory(nation, cx, cy, radius = 6) {
+    const r2 = radius * radius;
+    for (let dy = -radius; dy <= radius; dy++) {
+      for (let dx = -radius; dx <= radius; dx++) {
+        if (dx * dx + dy * dy > r2) continue;
+        const x = cx + dx, y = cy + dy;
+        if (x < 0 || x >= MAP_W || y < 0 || y >= MAP_H) continue;
+        const idx = y * MAP_W + x;
+        if (G.map.terrain[idx] >= T_PLAINS && G.owner[idx] === 0) setTileOwner(idx, nation.id);
+      }
+    }
+    nation.spawned = true;
+  }
+
+  function finishSpawnPhase() {
+    if (!G || G.phase !== 'spawn') return;
+    G.phase = 'playing';
+    for (let i = 1; i < G.nations.length; i++) {
+      const n = G.nations[i];
+      if (n.spawnX >= 0) claimInitialTerritory(n, n.spawnX, n.spawnY, 6);
+    }
+    G.dirtyMap = true;
+    document.getElementById('spawnBanner').classList.add('hidden');
+    document.getElementById('victoryBarWrap').classList.remove('hidden');
+    addLog('⚔️ 開戦！空き地や敵国をクリックして領土を拡大せよ！', 'text-emerald-300 font-bold');
+    sfx.play('ally');
+  }
+
+  function setTileOwner(idx, newOwnerId) {
+    const oldOwnerId = G.owner[idx];
+    if (oldOwnerId === newOwnerId) return;
+    const x = idx % MAP_W, y = (idx / MAP_W) | 0;
+    if (oldOwnerId > 0) {
+      const oldN = G.nations[oldOwnerId];
+      oldN.tiles = Math.max(0, oldN.tiles - 1);
+      oldN.sumX -= x; oldN.sumY -= y;
+      if (oldN.tiles === 0 && oldN.alive) {
+        oldN.alive = false;
+        addLog(`💀 ${oldN.name} が滅亡しました。`, 'text-slate-400');
+      }
+    }
+    if (newOwnerId > 0) {
+      const newN = G.nations[newOwnerId];
+      newN.tiles++; newN.sumX += x; newN.sumY += y;
+    }
+    G.owner[idx] = newOwnerId;
+    G.dirtyMap = true;
+  }
+
+  /* =========================================================================
+     8. SMART ONE-CLICK INVASION ENGINE (ZERO-FRUSTRATION EXPANSION)
+     ========================================================================= */
+  function showToast(msg, colorClass = 'border-amber-400/70 text-amber-200') {
+    const wrap = document.getElementById('toastContainer');
+    const el = document.createElement('div');
+    el.className = `toast-msg glass-strong rounded-xl px-4 py-2 text-xs font-extrabold border ${colorClass} shadow-2xl`;
+    el.textContent = msg;
+    wrap.appendChild(el);
+    setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s'; setTimeout(() => el.remove(), 260); }, 2200);
+  }
+
+  function getMaxPop(n) { return 2500 + n.tiles * 24 + n.buildingsCount.city * 25000; }
+  function getTroops(n) { return n.pop * n.troopRatio; }
+  function getWorkers(n) { return n.pop * (1 - n.troopRatio); }
+  function getBuildingCost(n, type) {
+    const def = BUILDING_DEFS[type];
+    const disc = Math.max(0.7, 1 - n.buildingsCount.factory * 0.04);
+    return Math.round(def.baseCost * Math.pow(def.scale, n.buildingsCount[type]) * disc);
+  }
+  function getWarshipCost(n) {
+    const disc = Math.max(0.65, 1 - n.buildingsCount.factory * 0.05);
+    return Math.round(WARSHIP_BASE_COST * Math.pow(1.20, n.warshipCount) * disc);
+  }
+
+  function findBorderTilesForTarget(attackerId, targetOwnerId) {
+    const border = [];
+    for (let y = 1; y < MAP_H - 1; y++) {
+      const row = y * MAP_W;
+      for (let x = 1; x < MAP_W - 1; x++) {
+        const idx = row + x;
+        if (G.owner[idx] === targetOwnerId && G.map.terrain[idx] >= T_PLAINS) {
+          if (G.owner[idx - 1] === attackerId || G.owner[idx + 1] === attackerId ||
+              G.owner[idx - MAP_W] === attackerId || G.owner[idx + MAP_W] === attackerId) {
+            border.push(idx);
+          }
+        }
+      }
+    }
+    return border;
+  }
+
+  // Smart click handler: NEVER silently fails!
+  function smartPlayerAttackClick(tx, ty) {
+    const p = G.nations[G.playerId];
+    if (!p || !p.alive) return;
+    const idx = ty * MAP_W + tx;
+    const terr = G.map.terrain[idx];
+
+    // Clicked Water: look for nearby enemy/neutral coast for landing, or send warship
+    if (terr <= T_COAST_WATER) {
+      let bestCoast = null, bestD = 18;
+      for (let dy = -14; dy <= 14; dy += 2) {
+        for (let dx = -14; dx <= 14; dx += 2) {
+          const nx = tx + dx, ny = ty + dy;
+          if (nx < 1 || nx >= MAP_W - 1 || ny < 1 || ny >= MAP_H - 1) continue;
+          const nIdx = ny * MAP_W + nx;
+          if (G.map.isCoastalLand[nIdx] && G.owner[nIdx] !== G.playerId && !p.allies.has(G.owner[nIdx])) {
+            const d = Math.hypot(dx, dy);
+            if (d < bestD) { bestD = d; bestCoast = { x: nx, y: ny }; }
+          }
+        }
+      }
+      if (bestCoast) {
+        launchNavalInvasion(G.playerId, bestCoast.x, bestCoast.y);
+      } else {
+        // Direct nearest player warship to patrol here
+        const myShips = G.ships.filter(s => s.ownerId === G.playerId && s.type === 'warship');
+        if (myShips.length > 0) {
+          let bestS = myShips[0], bd = 9999;
+          for (const s of myShips) { const d = Math.hypot(s.x - tx, s.y - ty); if (d < bd) { bd = d; bestS = s; } }
+          const path = findWaterPath(bestS.x, bestS.y, tx, ty);
+          if (path) {
+            bestS.path = path; bestS.pathIdx = 1;
+            G.clickRipples.push({ x: tx, y: ty, color: '#38bdf8', life: 0.6, maxLife: 0.6 });
+            showToast('🚢 軍艦を指定海域へ急行させます', 'border-sky-400/70 text-sky-200');
+            sfx.play('click');
+            return;
+          }
+        }
+        showToast('🌊 海域です。対岸の陸地をクリックすると自動で上陸部隊を発進します', 'border-sky-400/60 text-sky-200');
+      }
+      return;
+    }
+
+    const targetOwnerId = G.owner[idx];
+    if (targetOwnerId === G.playerId) return; // Clicked own land
+
+    if (targetOwnerId > 0 && p.allies.has(targetOwnerId)) {
+      showToast(`🤝 ${G.nations[targetOwnerId].name} は同盟国です（右クリックで外交・破棄）`, 'border-emerald-400/70 text-emerald-200');
+      sfx.play('error');
+      return;
+    }
+    if (targetOwnerId > 0 && (p.napUntil[targetOwnerId] || 0) > G.time) {
+      showToast(`🕊️ ${G.nations[targetOwnerId].name} と不可侵条約中です`, 'border-sky-400/70 text-sky-200');
+      sfx.play('error');
+      return;
+    }
+
+    const committed = Math.floor(getTroops(p) * p.attackRatio);
+    if (committed < 25) {
+      showToast('⚠️ 兵力が不足しています（少し待つか出撃比率を上げてください）', 'border-rose-400/70 text-rose-200');
+      sfx.play('error');
+      return;
+    }
+
+    // Check if we share a land border with targetOwnerId (even if clicked slightly away from the exact border!)
+    const border = findBorderTilesForTarget(G.playerId, targetOwnerId);
+    if (border.length > 0) {
+      // Launch directional ground attack aimed at (tx, ty)
+      launchGroundAttack(G.playerId, targetOwnerId, tx, ty, null, border);
+      G.clickRipples.push({ x: tx, y: ty, color: '#f43f5e', life: 0.65, maxLife: 0.65 });
+    } else {
+      // Not land-adjacent -> Automatically launch naval invasion from nearest coast/port!
+      const ok = launchNavalInvasion(G.playerId, tx, ty);
+      if (ok) {
+        G.clickRipples.push({ x: tx, y: ty, color: '#38bdf8', life: 0.75, maxLife: 0.75 });
+      }
+    }
+  }
+
+  function launchGroundAttack(attackerId, targetOwnerId, targetTx, targetTy, ratioOverride = null, precomputedBorder = null) {
+    const atk = G.nations[attackerId];
+    if (!atk || !atk.alive || targetOwnerId === attackerId) return false;
+    if (targetOwnerId > 0 && atk.allies.has(targetOwnerId)) return false;
+
+    const ratio = ratioOverride !== null ? ratioOverride : atk.attackRatio;
+    const committed = Math.floor(getTroops(atk) * ratio);
+    if (committed < 25) return false;
+
+    const border = precomputedBorder || findBorderTilesForTarget(attackerId, targetOwnerId);
+    if (border.length === 0) return false;
+
+    // Sort border tiles by distance to clicked point (directional expansion!)
+    border.sort((a, b) => {
+      const da = Math.hypot((a % MAP_W) - targetTx, ((a / MAP_W) | 0) - targetTy);
+      const db = Math.hypot((b % MAP_W) - targetTx, ((b / MAP_W) | 0) - targetTy);
+      return da - db;
+    });
+
+    const seen = new Uint8Array(MAP_SIZE);
+    // Use closest 45% of border tiles as active spearhead so it pushes decisively toward click point
+    const spearCount = Math.max(12, Math.min(border.length, Math.ceil(border.length * 0.55)));
+    const frontier = border.slice(0, spearCount);
+    for (const idx of frontier) seen[idx] = 1;
+
+    const startIdx = frontier[0];
+    atk.pop = Math.max(80, atk.pop - committed);
+    G.attacks.push({
+      id: G.nextEntityId++,
+      attackerId, targetOwnerId,
+      troops: committed, initialTroops: committed,
+      startX: startIdx % MAP_W, startY: (startIdx / MAP_W) | 0,
+      targetX: targetTx, targetY: targetTy,
+      frontier, seen, progressAccum: 0
+    });
+    if (attackerId === G.playerId) sfx.play('attack');
+    return true;
+  }
+
+  function retreatAttack(attackId) {
+    const idx = G.attacks.findIndex(a => a.id === attackId);
+    if (idx === -1) return;
+    const a = G.attacks[idx];
+    const n = G.nations[a.attackerId];
+    if (n && n.alive) n.pop = Math.min(getMaxPop(n), n.pop + a.troops * 0.92);
+    G.attacks.splice(idx, 1);
+    sfx.play('click');
+  }
+
+  function getDefensePostModifier(tx, ty, defenderId) {
+    for (const b of G.buildings) {
+      if (b.type === 'defense' && b.ownerId === defenderId) {
+        if (Math.hypot(b.x - tx, b.y - ty) <= BUILDING_DEFS.defense.radius) {
+          const factoryBonus = b.linkedFactories > 0 ? 1.2 : 1.0;
+          return { speedMult: 0.35, lossMult: 2.4 * factoryBonus };
+        }
+      }
+    }
+    return { speedMult: 1.0, lossMult: 1.0 };
+  }
+
+  function stepAttacks(dt) {
+    for (let i = G.attacks.length - 1; i >= 0; i--) {
+      const a = G.attacks[i];
+      const atk = G.nations[a.attackerId];
+      if (!atk || !atk.alive || a.troops <= 1 || a.frontier.length === 0) {
+        if (atk && atk.alive && a.troops > 1) atk.pop = Math.min(getMaxPop(atk), atk.pop + a.troops);
+        G.attacks.splice(i, 1);
+        continue;
+      }
+      if (a.targetOwnerId > 0 && atk.allies.has(a.targetOwnerId)) {
+        atk.pop = Math.min(getMaxPop(atk), atk.pop + a.troops);
+        G.attacks.splice(i, 1);
+        continue;
+      }
+
+      const def = a.targetOwnerId > 0 ? G.nations[a.targetOwnerId] : null;
+      const factoryEff = Math.max(0.72, 1 - atk.buildingsCount.factory * 0.04); // Factory reduces attack attrition
+      const baseRate = Math.min(200, 22 + Math.sqrt(a.troops) * 1.05);
+      a.progressAccum += baseRate * dt;
+      let steps = Math.floor(a.progressAccum);
+      a.progressAccum -= steps;
+
+      while (steps > 0 && a.troops > 1 && a.frontier.length > 0) {
+        steps--;
+        const tileIdx = a.frontier.shift();
+        if (G.owner[tileIdx] !== a.targetOwnerId) continue;
+
+        const tx = tileIdx % MAP_W, ty = (tileIdx / MAP_W) | 0;
+        const terr = G.map.terrain[tileIdx];
+        if (terr < T_PLAINS) continue;
+
+        const dpMod = def ? getDefensePostModifier(tx, ty, def.id) : { speedMult: 1, lossMult: 1 };
+        const tSpeed = TERRAIN_SPEED[terr] * dpMod.speedMult;
+        if (Math.random() > Math.min(1, tSpeed)) { a.frontier.push(tileIdx); continue; }
+
+        let cost = 9 * TERRAIN_DEF[terr] * factoryEff;
+        if (def && def.alive) {
+          const defDensity = getTroops(def) / Math.max(1, def.tiles);
+          let defMult = TERRAIN_DEF[terr] * dpMod.lossMult;
+          if (G.time < def.traitorUntil) defMult *= 0.5;
+          cost = (13 + defDensity * 1.12) * defMult * factoryEff;
+          const defLoss = Math.min(def.pop * 0.02, cost * 0.52);
+          def.pop = Math.max(0, def.pop - defLoss);
+          atk.stats.kills += defLoss;
+          atk.threat = Math.min(100, atk.threat + 0.06); // Aggressive expansion increases Threat!
+        }
+
+        if (a.troops < cost) { a.troops = 0; break; }
+        a.troops -= cost;
+        setTileOwner(tileIdx, a.attackerId);
+
+        // Capture buildings
+        for (const b of G.buildings) {
+          if (b.x === tx && b.y === ty && b.ownerId !== a.attackerId) {
+            if (b.ownerId > 0) G.nations[b.ownerId].buildingsCount[b.type] = Math.max(0, G.nations[b.ownerId].buildingsCount[b.type] - 1);
+            b.ownerId = a.attackerId;
+            atk.buildingsCount[b.type]++;
+            recomputeSupplyChains();
+          }
+        }
+
+        if (Math.random() < 0.25) {
+          G.particles.push({
+            x: tx + 0.5, y: ty + 0.5, vx: (Math.random() - 0.5) * 6, vy: (Math.random() - 0.5) * 6,
+            life: 0.26, maxLife: 0.26, color: '#fef08a', size: 1.4
+          });
+        }
+
+        const nbs = [tileIdx - 1, tileIdx + 1, tileIdx - MAP_W, tileIdx + MAP_W];
+        for (const nb of nbs) {
+          if (nb >= 0 && nb < MAP_SIZE && !a.seen[nb] && G.owner[nb] === a.targetOwnerId && G.map.terrain[nb] >= T_PLAINS) {
+            a.seen[nb] = 1;
+            // Bias queue insertion slightly toward targetX, targetY
+            const dNb = Math.hypot((nb % MAP_W) - a.targetX, ((nb / MAP_W) | 0) - a.targetY);
+            const dCur = Math.hypot(tx - a.targetX, ty - a.targetY);
+            if (dNb < dCur && a.frontier.length > 6) a.frontier.unshift(nb);
+            else a.frontier.push(nb);
+          }
+        }
+      }
+    }
+  }
+
+  /* =========================================================================
+     9. BUILDINGS, NAVAL INVASIONS, WARSHIPS & NUCLEAR WEAPONS
+     ========================================================================= */
+  function placeBuilding(nationId, type, tx, ty) {
+    const n = G.nations[nationId];
+    if (!n || !n.alive) return false;
+    if (tx < 1 || tx >= MAP_W - 1 || ty < 1 || ty >= MAP_H - 1) return false;
+    const idx = ty * MAP_W + tx;
+    if (G.owner[idx] !== nationId) {
+      if (nationId === G.playerId) showToast('⚠️ 自国領土内にのみ建設できます', 'border-amber-400/70 text-amber-200');
+      return false;
+    }
+    const def = BUILDING_DEFS[type];
+    if (def.coastal && !G.map.isCoastalLand[idx]) {
+      if (nationId === G.playerId) showToast('⚓ 港は海に面した沿岸タイルにのみ建設できます', 'border-amber-400/70 text-amber-200');
+      return false;
+    }
+    const cost = getBuildingCost(n, type);
+    if (n.gold < cost) {
+      if (nationId === G.playerId) showToast(`💰 ゴールド不足 (必要: ${fmtNum(cost)}G)`, 'border-rose-400/70 text-rose-200');
+      return false;
+    }
+    for (const b of G.buildings) {
+      if (Math.hypot(b.x - tx, b.y - ty) < 5) {
+        if (nationId === G.playerId) showToast('⚠️ 他の施設と近すぎます', 'border-amber-400/70 text-amber-200');
+        return false;
+      }
+    }
+
+    n.gold -= cost;
+    n.buildingsCount[type]++;
+    n.stats.built++;
+    G.buildings.push({
+      id: G.nextEntityId++, type, ownerId: nationId, x: tx, y: ty,
+      cooldown: 0, maxCooldown: type === 'sam' ? 4.2 : 0,
+      radarAngle: Math.random() * Math.PI * 2,
+      linkedCities: 0, linkedFactories: 0, linkedPorts: 0, linkedResources: 0, blockaded: false, income: 0
+    });
+    recomputeSupplyChains();
+    if (nationId === G.playerId) {
+      sfx.play('build');
+      addLog(`${def.icon} ${def.name}を建設 (-${fmtNum(cost)}G)`, 'text-emerald-300');
+    }
+    return true;
+  }
+
+  function spawnWarship(nationId, tx, ty) {
+    const n = G.nations[nationId];
+    if (!n || !n.alive) return false;
+    const cost = getWarshipCost(n);
+    const ports = G.buildings.filter(b => b.type === 'port' && b.ownerId === nationId);
+    if (ports.length === 0) {
+      if (nationId === G.playerId) showToast('⚓ 軍艦を建造するにはまず港を建設してください', 'border-amber-400/70 text-amber-200');
+      return false;
+    }
+    if (n.gold < cost) {
+      if (nationId === G.playerId) showToast(`💰 軍艦建造には ${fmtNum(cost)}G 必要です`, 'border-rose-400/70 text-rose-200');
+      return false;
+    }
+    let wx = tx, wy = ty;
+    if (wx < 0 || wx >= MAP_W || wy < 0 || wy >= MAP_H || G.map.terrain[wy * MAP_W + wx] > T_COAST_WATER) {
+      let bestP = ports[0], bestD = 9999;
+      for (const p of ports) { const d = Math.hypot(p.x - tx, p.y - ty); if (d < bestD) { bestD = d; bestP = p; } }
+      let found = false;
+      for (let r = 1; r <= 8 && !found; r++) {
+        for (let dy = -r; dy <= r && !found; dy++) {
+          for (let dx = -r; dx <= r && !found; dx++) {
+            const nx = bestP.x + dx, ny = bestP.y + dy;
+            if (nx >= 0 && nx < MAP_W && ny >= 0 && ny < MAP_H && G.map.terrain[ny * MAP_W + nx] <= T_COAST_WATER) {
+              wx = nx; wy = ny; found = true;
+            }
+          }
+        }
+      }
+      if (!found) return false;
+    }
+
+    n.gold -= cost; n.warshipCount++; n.stats.built++;
+    G.ships.push({
+      id: G.nextEntityId++, type: 'warship', ownerId: nationId, x: wx, y: wy,
+      hp: 100, maxHp: 100, speed: 15, path: null, pathIdx: 0, fireCd: 0, patrolTimer: 0
+    });
+    if (nationId === G.playerId) {
+      sfx.play('build');
+      addLog(`🚢 軍艦を進水 (-${fmtNum(cost)}G)`, 'text-sky-300');
+    }
+    return true;
+  }
+
+  function launchNavalInvasion(nationId, destTx, destTy, ratioOverride = null) {
+    const n = G.nations[nationId];
+    if (!n || !n.alive) return false;
+    const destIdx = destTy * MAP_W + destTx;
+    if (G.map.terrain[destIdx] < T_PLAINS) return false;
+    const targetOwner = G.owner[destIdx];
+    if (targetOwner === nationId || (targetOwner > 0 && n.allies.has(targetOwner))) return false;
+
+    const ratio = ratioOverride !== null ? ratioOverride : n.attackRatio;
+    const troops = Math.floor(getTroops(n) * ratio);
+    if (troops < 30) {
+      if (nationId === G.playerId) showToast('⚠️ 上陸部隊の兵力が不足しています', 'border-rose-400/70 text-rose-200');
+      return false;
+    }
+
+    // Prefer own ports (+35% transport speed bonus!)
+    let bestStart = null, bestD = 99999, fromPort = false;
+    for (const b of G.buildings) {
+      if (b.type === 'port' && b.ownerId === nationId) {
+        const d = Math.hypot(b.x - destTx, b.y - destTy);
+        if (d < bestD) { bestD = d; bestStart = { x: b.x, y: b.y }; fromPort = true; }
+      }
+    }
+    if (!bestStart) {
+      for (let y = 1; y < MAP_H - 1; y += 2) {
+        for (let x = 1; x < MAP_W - 1; x += 2) {
+          const idx = y * MAP_W + x;
+          if (G.owner[idx] === nationId && G.map.isCoastalLand[idx]) {
+            const d = Math.hypot(x - destTx, y - destTy);
+            if (d < bestD) { bestD = d; bestStart = { x, y }; }
+          }
+        }
+      }
+    }
+    if (!bestStart) {
+      if (nationId === G.playerId) showToast('⚓ 海上上陸には海に面した沿岸領土が必要です', 'border-amber-400/70 text-amber-200');
+      return false;
+    }
+
+    const path = findWaterPath(bestStart.x, bestStart.y, destTx, destTy);
+    if (!path || path.length < 2) {
+      if (nationId === G.playerId) showToast('⚠️ 目標海岸への航路が見つかりません', 'border-amber-400/70 text-amber-200');
+      return false;
+    }
+
+    n.pop = Math.max(80, n.pop - troops);
+    G.ships.push({
+      id: G.nextEntityId++, type: 'transport', ownerId: nationId, targetOwnerId: targetOwner,
+      x: bestStart.x, y: bestStart.y, destX: destTx, destY: destTy,
+      troops, speed: fromPort ? 23 : 17, path, pathIdx: 1
+    });
+    if (nationId === G.playerId) {
+      sfx.play('attack');
+      showToast(`🚤 上陸輸送船を発進！(兵力 ${fmtNum(troops)}${fromPort ? '・港高速ボーナス' : ''})`, 'border-sky-400/70 text-sky-200');
+    }
+    return true;
+  }
+
+  function recallTransport(shipId) {
+    const idx = G.ships.findIndex(s => s.id === shipId && s.type === 'transport');
+    if (idx === -1) return;
+    const s = G.ships[idx], n = G.nations[s.ownerId];
+    if (n && n.alive) n.pop = Math.min(getMaxPop(n), n.pop + s.troops * 0.9);
+    G.ships.splice(idx, 1);
+    sfx.play('click');
+  }
+
+  function launchNuke(nationId, type, tx, ty) {
+    const n = G.nations[nationId];
+    if (!n || !n.alive) return false;
+    const def = NUKE_DEFS[type];
+    let bestSilo = null, bestD = 99999;
+    for (const b of G.buildings) {
+      if (b.type === 'silo' && b.ownerId === nationId) {
+        const d = Math.hypot(b.x - tx, b.y - ty);
+        if (d < bestD) { bestD = d; bestSilo = b; }
+      }
+    }
+    if (!bestSilo) {
+      if (nationId === G.playerId) showToast('🚀 核兵器を発射するにはミサイルサイロが必要です', 'border-amber-400/70 text-amber-200');
+      return false;
+    }
+    if (n.gold < def.cost) {
+      if (nationId === G.playerId) showToast(`💰 ${def.name}発射には ${fmtNum(def.cost)}G 必要です`, 'border-rose-400/70 text-rose-200');
+      return false;
+    }
+
+    n.gold -= def.cost; n.stats.nukes++;
+    n.threat = Math.min(100, n.threat + 25); // Nuclear strike massively raises Threat!
+    const dist = Math.max(10, Math.hypot(tx - bestSilo.x, ty - bestSilo.y));
+    const targetOwnerId = (tx >= 0 && tx < MAP_W && ty >= 0 && ty < MAP_H) ? G.owner[ty * MAP_W + tx] : 0;
+
+    G.missiles.push({
+      id: G.nextEntityId++, type, ownerId: nationId, targetOwnerId,
+      sx: bestSilo.x, sy: bestSilo.y, tx, ty, x: bestSilo.x, y: bestSilo.y,
+      t: 0, duration: dist / def.speed, splitDone: false, isWarhead: false
+    });
+    G.shockwaves.push({ x: bestSilo.x, y: bestSilo.y, r: 1, maxR: 8, color: '#38bdf8', life: 0.35, maxLife: 0.35 });
+
+    // MAD (Mutually Assured Destruction): Target AI with silo retaliates!
+    if (targetOwnerId > 1 && targetOwnerId !== nationId) {
+      const targetAI = G.nations[targetOwnerId];
+      if (targetAI && targetAI.alive && targetAI.buildingsCount.silo > 0 && targetAI.gold >= NUKE_DEFS.atom.cost) {
+        setTimeout(() => {
+          if (G && G.phase === 'playing' && targetAI.alive && n.alive && n.tiles > 0) {
+            launchNuke(targetAI.id, 'atom', Math.floor(n.sumX / n.tiles), Math.floor(n.sumY / n.tiles));
+          }
+        }, 1200);
+      }
+    }
+
+    if (nationId === G.playerId || targetOwnerId === G.playerId) {
+      sfx.play('nukeAlarm');
+      if (targetOwnerId === G.playerId && nationId !== G.playerId) showNukeWarning(n.name, def.name, tx, ty);
+      addLog(`☢️ ${n.name} が ${def.name} を発射！`, 'text-rose-400 font-bold');
+    }
+    return true;
+  }
+
+  function detonateNuke(m) {
+    const def = NUKE_DEFS[m.type];
+    const r = def.radius, r2 = r * r, cx = Math.floor(m.tx), cy = Math.floor(m.ty);
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        const d2 = dx * dx + dy * dy;
+        if (d2 > r2) continue;
+        const x = cx + dx, y = cy + dy;
+        if (x < 0 || x >= MAP_W || y < 0 || y >= MAP_H) continue;
+        const idx = y * MAP_W + x;
+        if (G.map.terrain[idx] >= T_PLAINS) {
+          const prevOwner = G.owner[idx];
+          if (prevOwner > 0) {
+            const victim = G.nations[prevOwner];
+            const loss = (victim.pop / Math.max(1, victim.tiles)) * 0.85;
+            victim.pop = Math.max(0, victim.pop - loss);
+            if (G.nations[m.ownerId]) G.nations[m.ownerId].stats.kills += loss;
+          }
+          setTileOwner(idx, 0);
+          G.fallout[idx] = Math.max(G.fallout[idx], 1.0 - Math.sqrt(d2) / r);
+        }
+      }
+    }
+    for (let i = G.buildings.length - 1; i >= 0; i--) {
+      const b = G.buildings[i];
+      if (Math.hypot(b.x - cx, b.y - cy) <= r) {
+        const own = G.nations[b.ownerId];
+        if (own) own.buildingsCount[b.type] = Math.max(0, own.buildingsCount[b.type] - 1);
+        G.buildings.splice(i, 1);
+      }
+    }
+    recomputeSupplyChains();
+    G.shockwaves.push({ x: cx, y: cy, r: 2, maxR: r * 2.2, color: def.color, life: 0.9, maxLife: 0.9 });
+    G.shockwaves.push({ x: cx, y: cy, r: 1, maxR: r * 1.4, color: '#ffffff', life: 0.5, maxLife: 0.5 });
+    for (let p = 0; p < 24; p++) {
+      const ang = Math.random() * Math.PI * 2, spd = 8 + Math.random() * r * 1.8;
+      G.particles.push({ x: cx, y: cy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 0.9, maxLife: 1.2, color: def.color, size: 2.2 });
+    }
+    sfx.play('nukeBoom');
+  }
+
+  /* =========================================================================
+     10. GEOPOLITICS, DIPLOMACY & SMART AI ENGINE
+     ========================================================================= */
+  function requestAlliance(fromId, toId) {
+    const a = G.nations[fromId], b = G.nations[toId];
+    if (!a || !b || !a.alive || !b.alive || fromId === toId || a.allies.has(toId)) return;
+    if (toId === G.playerId) {
+      if (!G.allianceRequests.some(r => r.fromId === fromId)) {
+        G.allianceRequests.push({ fromId, expires: G.time + 22 });
+        renderUrgentAlerts();
+        sfx.play('ally');
+      }
+      return;
+    }
+    // AI considers Threat & Traitor status
+    let chance = 0.65 - a.threat * 0.005;
+    if (G.time < a.traitorUntil) chance = 0.08;
+    if (Math.random() < chance) formAlliance(fromId, toId);
+    else if (fromId === G.playerId) showToast(`🚫 ${b.name} は同盟要請を拒否しました（脅威度や警戒心）`, 'border-slate-500 text-slate-300');
+  }
+
+  function formAlliance(idA, idB) {
+    const a = G.nations[idA], b = G.nations[idB];
+    if (!a || !b || !a.alive || !b.alive) return;
+    a.allies.add(idB); b.allies.add(idA);
+    a.embargoes.delete(idB); b.embargoes.delete(idA);
+    a.stats.alliances++; b.stats.alliances++;
+    if (idA === G.playerId || idB === G.playerId) {
+      const other = idA === G.playerId ? b : a;
+      addLog(`🤝 ${other.name} と同盟を締結！`, 'text-emerald-300 font-bold');
+      sfx.play('ally');
+    }
+  }
+
+  function signNAP(idA, idB) {
+    const a = G.nations[idA], b = G.nations[idB];
+    if (!a || !b) return;
+    a.napUntil[idB] = G.time + 60;
+    b.napUntil[idA] = G.time + 60;
+    if (idA === G.playerId) addLog(`🕊️ ${b.name} と60秒間の不可侵条約を締結しました`, 'text-sky-300');
+    sfx.play('ally');
+  }
+
+  function betrayAlliance(betrayerId, victimId) {
+    const a = G.nations[betrayerId], b = G.nations[victimId];
+    if (!a || !b || !a.allies.has(victimId)) return;
+    a.allies.delete(victimId); b.allies.delete(betrayerId);
+    a.traitorUntil = G.time + 30;
+    a.threat = Math.min(100, a.threat + 30);
+    a.tradeBlockedUntil[victimId] = G.time + 120;
+    b.tradeBlockedUntil[betrayerId] = G.time + 120;
+    if (betrayerId === G.playerId || victimId === G.playerId) {
+      addLog(`💀 ${a.name} が ${b.name} を裏切り！30秒間防衛力-50% & 国際脅威度急上昇`, 'text-rose-400 font-bold');
+      sfx.play('attack');
+    }
+  }
+
+  function sendAid(fromId, toId, kind) {
+    const a = G.nations[fromId], b = G.nations[toId];
+    if (!a || !b) return;
+    if (kind === 'troops') {
+      const amt = Math.floor(getTroops(a) * 0.2);
+      if (amt < 50) return;
+      a.pop -= amt; b.pop = Math.min(getMaxPop(b), b.pop + amt);
+      if (fromId === G.playerId) addLog(`⚔️ ${b.name} へ援軍 ${fmtNum(amt)} を送信`, 'text-sky-300');
+      sfx.play('click');
+    } else if (kind === 'gold') {
+      const amt = Math.floor(a.gold * 0.25);
+      if (amt < 5000) return;
+      a.gold -= amt; b.gold += amt;
+      if (fromId === G.playerId) addLog(`💰 ${b.name} へ資金 ${fmtNum(amt)}G を援助`, 'text-amber-300');
+      sfx.play('gold');
+    }
+  }
+
+  function toggleEmbargo(fromId, toId) {
+    const a = G.nations[fromId], b = G.nations[toId];
+    if (!a || !b) return;
+    if (a.embargoes.has(toId)) {
+      a.embargoes.delete(toId);
+      if (fromId === G.playerId) addLog(`🚢 ${b.name} への禁輸を解除`, 'text-sky-300');
+    } else {
+      a.embargoes.add(toId);
+      if (fromId === G.playerId) addLog(`🚫 ${b.name} へ貿易禁輸を発令`, 'text-amber-300');
+    }
+  }
+
+  function stepGeopoliticalAI() {
+    const diffMult = { normal: 1.0, hard: 1.30, master: 1.62 }[settings.difficulty] || 1.0;
+
+    // 1. Identify Hegemon (High Threat > 55) for Coalition Formation
+    let hegemon = null;
+    for (let i = 1; i < G.nations.length; i++) {
+      const n = G.nations[i];
+      if (n.alive && (n.threat >= 55 || n.tiles / G.map.landCount > 0.28)) {
+        if (!hegemon || n.tiles > hegemon.tiles) hegemon = n;
+      }
+    }
+
+    for (let i = 2; i < G.nations.length; i++) {
+      const n = G.nations[i];
+      if (!n.alive || n.tiles === 0) continue;
+
+      // Trait-based troop/worker split
+      if (n.trait === 'maritime') n.troopRatio = 0.56;
+      else if (n.trait === 'fortress') n.troopRatio = 0.64;
+      else n.troopRatio = 0.72;
+
+      const cx = Math.floor(n.sumX / n.tiles), cy = Math.floor(n.sumY / n.tiles);
+      const popFill = n.pop / Math.max(1, getMaxPop(n));
+      const activeAtks = G.attacks.filter(a => a.attackerId === n.id);
+      const underAttack = G.attacks.some(a => a.targetOwnerId === n.id);
+
+      // Coalition against Hegemon!
+      if (hegemon && hegemon.id !== n.id && !n.allies.has(hegemon.id) && Math.random() < 0.08 * diffMult) {
+        // Ally with another non-hegemon neighbor
+        for (let j = 2; j < G.nations.length; j++) {
+          const other = G.nations[j];
+          if (other.alive && other.id !== n.id && other.id !== hegemon.id && !n.allies.has(other.id) && n.allies.size < 2) {
+            formAlliance(n.id, other.id);
+            if (hegemon.isPlayer) addLog(`⚠️ 対覇権包囲網: ${n.name} と ${other.name} が同盟を締結！`, 'text-amber-300 font-bold');
+            break;
+          }
+        }
+      }
+
+      // 2. Opportunism & Two-Front Avoidance
+      if (popFill > 0.30 && activeAtks.length < (underAttack ? 1 : 2)) {
+        let target = null;
+
+        // Priority A: Allied player's Target Ping
+        if (n.allies.has(G.playerId)) {
+          const pg = G.pings.find(p => p.ownerId === G.playerId && G.time < p.expires);
+          if (pg) {
+            const pOwn = G.owner[pg.y * MAP_W + pg.x];
+            if (pOwn !== n.id && !n.allies.has(pOwn)) target = { x: pg.x, y: pg.y, owner: pOwn };
+          }
+        }
+
+        // Priority B: Grab nearby Neutral land (especially Strategic Resources!)
+        if (!target) {
+          for (const r of G.map.resources) {
+            if (G.owner[r.y * MAP_W + r.x] === 0 && Math.hypot(r.x - cx, r.y - cy) < 55) {
+              const border = findBorderTilesForTarget(n.id, 0);
+              if (border.length > 0) { target = { x: r.x, y: r.y, owner: 0, border }; break; }
+            }
+          }
+        }
+
+        // Priority C: Opportunistic attack on weakened neighbor (fighting someone else!)
+        if (!target) {
+          const neutralBorder = findBorderTilesForTarget(n.id, 0);
+          if (neutralBorder.length > 0 && Math.random() < 0.72) {
+            const pick = neutralBorder[Math.floor(Math.random() * neutralBorder.length)];
+            target = { x: pick % MAP_W, y: (pick / MAP_W) | 0, owner: 0, border: neutralBorder };
+          } else if (!underAttack) {
+            // Evaluate bordering enemies
+            let bestScore = -999;
+            for (let j = 1; j < G.nations.length; j++) {
+              const e = G.nations[j];
+              if (!e.alive || e.id === n.id || n.allies.has(e.id) || (n.napUntil[e.id] || 0) > G.time) continue;
+              const bdr = findBorderTilesForTarget(n.id, e.id);
+              if (bdr.length === 0) continue;
+              const eFighting = G.attacks.some(a => a.attackerId === e.id || a.targetOwnerId === e.id);
+              const powerRatio = (getTroops(n) * diffMult) / Math.max(100, getTroops(e));
+              let score = powerRatio + (eFighting ? 0.65 : 0) + (hegemon && e.id === hegemon.id ? 0.5 : 0);
+              if (score > 1.05 && score > bestScore) {
+                bestScore = score;
+                const pick = bdr[Math.floor(Math.random() * bdr.length)];
+                target = { x: pick % MAP_W, y: (pick / MAP_W) | 0, owner: e.id, border: bdr };
+              }
+            }
+          }
+        }
+
+        if (target) {
+          launchGroundAttack(n.id, target.owner, target.x, target.y, target.owner === 0 ? 0.38 : 0.48, target.border || null);
+        } else if ((n.trait === 'maritime' || Math.random() < 0.25) && popFill > 0.55) {
+          // Naval flanking invasion
+          const rx = 10 + Math.floor(Math.random() * (MAP_W - 20));
+          const ry = 10 + Math.floor(Math.random() * (MAP_H - 20));
+          const idx = ry * MAP_W + rx;
+          if (G.map.terrain[idx] >= T_PLAINS && G.owner[idx] !== n.id && !n.allies.has(G.owner[idx])) {
+            launchNavalInvasion(n.id, rx, ry, 0.35);
+          }
+        }
+      }
+
+      // 3. Strategic Synergy-Aware Infrastructure Building
+      if (n.gold > 55000 && Math.random() < 0.42 * diffMult) {
+        const rx = clamp(cx + Math.floor((Math.random() - 0.5) * 38), 2, MAP_W - 3);
+        const ry = clamp(cy + Math.floor((Math.random() - 0.5) * 28), 2, MAP_H - 3);
+        const idx = ry * MAP_W + rx;
+        if (G.owner[idx] === n.id) {
+          if (G.map.isCoastalLand[idx] && n.buildingsCount.port < 3 && n.gold >= getBuildingCost(n, 'port')) {
+            placeBuilding(n.id, 'port', rx, ry);
+          } else if (n.buildingsCount.city < 4 && n.gold >= getBuildingCost(n, 'city')) {
+            placeBuilding(n.id, 'city', rx, ry);
+          } else if (n.buildingsCount.factory < 4 && n.gold >= getBuildingCost(n, 'factory')) {
+            placeBuilding(n.id, 'factory', rx, ry);
+          } else if ((G.map.terrain[idx] >= T_HIGHLANDS || n.trait === 'fortress') && n.buildingsCount.defense < 3 && n.gold >= getBuildingCost(n, 'defense')) {
+            placeBuilding(n.id, 'defense', rx, ry);
+          } else if (n.buildingsCount.port > 0 && n.warshipCount < 3 && n.gold >= getWarshipCost(n)) {
+            spawnWarship(n.id, rx, ry);
+          } else if (n.buildingsCount.sam < 2 && n.gold >= getBuildingCost(n, 'sam')) {
+            placeBuilding(n.id, 'sam', rx, ry);
+          } else if (n.buildingsCount.silo < 1 && n.gold >= getBuildingCost(n, 'silo')) {
+            placeBuilding(n.id, 'silo', rx, ry);
+          }
+        }
+      }
+
+      // 4. Desperation / Strategic Nuke
+      if (n.buildingsCount.silo > 0 && n.gold >= NUKE_DEFS.atom.cost && (underAttack || Math.random() < 0.03 * diffMult)) {
+        const target = hegemon && hegemon.id !== n.id && !n.allies.has(hegemon.id) ? hegemon : null;
+        if (target && target.tiles > 80) {
+          launchNuke(n.id, 'atom', Math.floor(target.sumX / target.tiles), Math.floor(target.sumY / target.tiles));
+        }
+      }
+
+      // 5. Diplomatic outreach to Player
+      if (G.time > 15 && !n.allies.has(G.playerId) && n.trait === 'diplomat' && Math.random() < 0.015) {
+        const p = G.nations[G.playerId];
+        if (p && p.alive && p.allies.size < 3 && p.threat < 60) requestAlliance(n.id, G.playerId);
+      }
+    }
+  }
+
+  /* =========================================================================
+     11. MAIN SIMULATION STEP
+     ========================================================================= */
+  function stepSimulation(dt) {
+    if (!G || paused || G.phase === 'ended') return;
+    const simDt = dt * settings.speed;
+
+    if (G.phase === 'spawn') {
+      G.spawnTimer -= dt;
+      document.getElementById('spawnTimerText').textContent = Math.max(0, Math.ceil(G.spawnTimer)) + 's';
+      if (G.spawnTimer <= 0) finishSpawnPhase();
+      return;
+    }
+
+    G.time += simDt;
+
+    // Auto-Expand for Player
+    if (autoExpand && G.nations[G.playerId].alive) {
+      G.autoExpandAccum += simDt;
+      if (G.autoExpandAccum >= 0.8) {
+        G.autoExpandAccum = 0;
+        const p = G.nations[G.playerId];
+        if (p.pop / getMaxPop(p) > 0.25 && G.attacks.filter(a => a.attackerId === p.id && a.targetOwnerId === 0).length < 2) {
+          const bdr = findBorderTilesForTarget(p.id, 0);
+          if (bdr.length > 0) {
+            const pick = bdr[Math.floor(Math.random() * bdr.length)];
+            launchGroundAttack(p.id, 0, pick % MAP_W, (pick / MAP_W) | 0, Math.min(0.35, p.attackRatio), bdr);
+          }
+        }
+      }
+    }
+
+    // Economy, Population & Threat Decay (every 0.5s)
+    G.lastTickAccum += simDt;
+    if (G.lastTickAccum >= 0.5) {
+      const tickDt = G.lastTickAccum;
+      G.lastTickAccum = 0;
+      recomputeSupplyChains();
+
+      for (let i = 1; i < G.nations.length; i++) {
+        const n = G.nations[i];
+        if (!n.alive || n.tiles === 0) continue;
+
+        n.threat = Math.max(0, n.threat - 0.35 * tickDt);
+
+        const maxPop = getMaxPop(n);
+        const occ = clamp(n.pop / maxPop, 0.01, 1.0);
+        // City-Factory synergy boosts population growth
+        let cityGrowthBonus = 1.0;
+        let indIncome = 0, synIncome = 0;
+        for (const b of G.buildings) {
+          if (b.ownerId !== n.id) continue;
+          if (b.type === 'city') { cityGrowthBonus += b.linkedFactories * 0.06; synIncome += b.income; }
+          else if (b.type === 'factory') indIncome += b.income;
+          else if (b.type === 'port') synIncome += b.income;
+        }
+        // Resource node direct tax bonus
+        for (const r of G.map.resources) {
+          if (G.owner[r.y * MAP_W + r.x] === n.id) synIncome += 650;
+        }
+
+        const growthFactor = (4.2 * occ * (1.0 - occ * 0.96) + 0.16) * cityGrowthBonus;
+        n.pop = Math.min(maxPop, n.pop + (maxPop * 0.023 * growthFactor) * tickDt);
+
+        const taxIncome = getWorkers(n) * 0.55 + n.tiles * 14;
+        n.ecoTax = taxIncome;
+        n.ecoInd = indIncome;
+        n.ecoSyn = synIncome;
+        n.goldRate = taxIncome + indIncome + synIncome;
+        const earned = n.goldRate * tickDt;
+        n.gold += earned;
+        n.stats.goldEarned += earned;
+      }
+
+      for (let idx = 0; idx < MAP_SIZE; idx++) {
+        if (G.fallout[idx] > 0) { G.fallout[idx] = Math.max(0, G.fallout[idx] - 0.008 * tickDt); G.dirtyMap = true; }
+      }
+      checkVictoryCondition();
+    }
+
+    stepAttacks(simDt);
+
+    // Trade Ships from Ports (boosted by linked Factories & Cities!)
+    G.tradeSpawnAccum += simDt;
+    if (G.tradeSpawnAccum >= 3.2) {
+      G.tradeSpawnAccum = 0;
+      const ports = G.buildings.filter(b => b.type === 'port' && !b.blockaded);
+      if (ports.length >= 2 && G.ships.filter(s => s.type === 'trade').length < 36) {
+        for (const p1 of ports) {
+          if (Math.random() > 0.36) continue;
+          const n1 = G.nations[p1.ownerId];
+          if (!n1 || !n1.alive) continue;
+          const cands = ports.filter(p2 => {
+            if (p2.id === p1.id) return false;
+            const n2 = G.nations[p2.ownerId];
+            if (!n2 || !n2.alive) return false;
+            if (n1.embargoes.has(n2.id) || n2.embargoes.has(n1.id)) return false;
+            if ((n1.tradeBlockedUntil[n2.id] || 0) > G.time) return false;
+            return true;
+          });
+          if (cands.length === 0) continue;
+          const p2 = cands[Math.floor(Math.random() * cands.length)];
+          const path = findWaterPath(p1.x, p1.y, p2.x, p2.y);
+          if (path && path.length >= 2) {
+            const factoryBoost = 1 + p1.linkedFactories * 0.60 + p1.linkedCities * 0.20 + p1.linkedResources * 0.40;
+            const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+            const value = Math.round((14000 + dist * 240) * factoryBoost);
+            G.ships.push({
+              id: G.nextEntityId++, type: 'trade', ownerId: p1.ownerId, destOwnerId: p2.ownerId,
+              x: p1.x, y: p1.y, value, speed: 13, path, pathIdx: 1
+            });
+          }
+        }
+      }
+    }
+
+    stepShips(simDt);
+    stepMissilesAndSAM(simDt);
+
+    for (let i = G.particles.length - 1; i >= 0; i--) {
+      const p = G.particles[i]; p.x += p.vx * simDt; p.y += p.vy * simDt; p.life -= simDt;
+      if (p.life <= 0) G.particles.splice(i, 1);
+    }
+    for (let i = G.shockwaves.length - 1; i >= 0; i--) {
+      const sw = G.shockwaves[i]; sw.life -= simDt; sw.r = sw.maxR * (1 - sw.life / sw.maxLife);
+      if (sw.life <= 0) G.shockwaves.splice(i, 1);
+    }
+    for (let i = G.clickRipples.length - 1; i >= 0; i--) {
+      G.clickRipples[i].life -= dt;
+      if (G.clickRipples[i].life <= 0) G.clickRipples.splice(i, 1);
+    }
+    for (let i = G.floatingEmojis.length - 1; i >= 0; i--) {
+      const fe = G.floatingEmojis[i]; fe.y -= 8 * simDt; fe.life -= simDt;
+      if (fe.life <= 0) G.floatingEmojis.splice(i, 1);
+    }
+
+    G.aiThinkAccum += simDt;
+    if (G.aiThinkAccum >= 1.1) { G.aiThinkAccum = 0; stepGeopoliticalAI(); }
+  }
+
+  function stepShips(dt) {
+    for (let i = G.ships.length - 1; i >= 0; i--) {
+      const s = G.ships[i], own = G.nations[s.ownerId];
+      if (!own || !own.alive) { G.ships.splice(i, 1); continue; }
+
+      if (s.path && s.pathIdx < s.path.length) {
+        const tgt = s.path[s.pathIdx], dx = tgt.x - s.x, dy = tgt.y - s.y, dist = Math.hypot(dx, dy);
+        if (dist < s.speed * dt + 0.5) { s.x = tgt.x; s.y = tgt.y; s.pathIdx++; }
+        else { s.x += (dx / dist) * s.speed * dt; s.y += (dy / dist) * s.speed * dt; }
+      }
+
+      if (s.type === 'transport' && (!s.path || s.pathIdx >= s.path.length)) {
+        const cx = clamp(Math.floor(s.destX), 1, MAP_W - 2), cy = clamp(Math.floor(s.destY), 1, MAP_H - 2);
+        const idx = cy * MAP_W + cx, targetOwner = G.owner[idx];
+        if (targetOwner !== s.ownerId && !own.allies.has(targetOwner)) {
+          setTileOwner(idx, s.ownerId);
+          const frontier = [], seen = new Uint8Array(MAP_SIZE);
+          for (const nb of [idx - 1, idx + 1, idx - MAP_W, idx + MAP_W]) {
+            if (nb >= 0 && nb < MAP_SIZE && G.owner[nb] === targetOwner && G.map.terrain[nb] >= T_PLAINS) {
+              frontier.push(nb); seen[nb] = 1;
+            }
+          }
+          if (frontier.length > 0) {
+            G.attacks.push({
+              id: G.nextEntityId++, attackerId: s.ownerId, targetOwnerId: targetOwner,
+              troops: s.troops, initialTroops: s.troops,
+              startX: cx, startY: cy, targetX: cx, targetY: cy, frontier, seen, progressAccum: 0
+            });
+          } else own.pop = Math.min(getMaxPop(own), own.pop + s.troops);
+        } else own.pop = Math.min(getMaxPop(own), own.pop + s.troops);
+        G.ships.splice(i, 1);
+        continue;
+      }
+
+      if (s.type === 'trade' && (!s.path || s.pathIdx >= s.path.length)) {
+        const destN = G.nations[s.destOwnerId];
+        own.gold += s.value; own.stats.goldEarned += s.value; own.recentTrade = s.value;
+        if (destN && destN.alive && destN.id !== own.id) { destN.gold += s.value; destN.stats.goldEarned += s.value; destN.recentTrade = s.value; }
+        if (s.ownerId === G.playerId || s.destOwnerId === G.playerId) sfx.play('gold');
+        G.ships.splice(i, 1);
+        continue;
+      }
+
+      if (s.type === 'warship') {
+        s.fireCd = Math.max(0, s.fireCd - dt);
+        s.patrolTimer -= dt;
+        if ((!s.path || s.pathIdx >= s.path.length) && s.patrolTimer <= 0) {
+          s.patrolTimer = 3.0;
+          for (let tries = 0; tries < 10; tries++) {
+            const wx = clamp(Math.floor(s.x + (Math.random() - 0.5) * 90), 2, MAP_W - 3);
+            const wy = clamp(Math.floor(s.y + (Math.random() - 0.5) * 70), 2, MAP_H - 3);
+            if (G.map.terrain[wy * MAP_W + wx] <= T_COAST_WATER) {
+              const p = findWaterPath(s.x, s.y, wx, wy);
+              if (p) { s.path = p; s.pathIdx = 1; break; }
+            }
+          }
+        }
+        if (s.fireCd <= 0) {
+          for (let j = G.ships.length - 1; j >= 0; j--) {
+            if (i === j) continue;
+            const e = G.ships[j];
+            if (e.ownerId === s.ownerId || own.allies.has(e.ownerId)) continue;
+            if (Math.hypot(e.x - s.x, e.y - s.y) <= 24) {
+              s.fireCd = 0.72;
+              G.particles.push({ x: s.x, y: s.y, vx: (e.x - s.x) * 4, vy: (e.y - s.y) * 4, life: 0.22, maxLife: 0.22, color: '#fde047', size: 1.8 });
+              if (s.ownerId === G.playerId) sfx.play('cannon');
+              if (e.type === 'warship') {
+                e.hp -= 22;
+                if (e.hp <= 0) {
+                  const eOwn = G.nations[e.ownerId];
+                  if (eOwn) eOwn.warshipCount = Math.max(0, eOwn.warshipCount - 1);
+                  G.shockwaves.push({ x: e.x, y: e.y, r: 1, maxR: 7, color: '#fb923c', life: 0.35, maxLife: 0.35 });
+                  G.ships.splice(j, 1); if (j < i) i--;
+                }
+              } else if (e.type === 'transport') {
+                G.shockwaves.push({ x: e.x, y: e.y, r: 1, maxR: 6, color: '#f43f5e', life: 0.3, maxLife: 0.3 });
+                G.ships.splice(j, 1); if (j < i) i--;
+              } else if (e.type === 'trade') {
+                own.gold += e.value; own.stats.goldEarned += e.value;
+                if (s.ownerId === G.playerId) { addLog(`🏴‍☠️ 敵貿易船を拿捕！ +${fmtNum(e.value)}G`, 'text-amber-300'); sfx.play('gold'); }
+                G.ships.splice(j, 1); if (j < i) i--;
+              }
+              break;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  function stepMissilesAndSAM(dt) {
+    for (const b of G.buildings) {
+      if (b.type === 'sam') {
+        b.radarAngle = (b.radarAngle + dt * 2.2) % (Math.PI * 2);
+        const cdSpeed = b.linkedFactories > 0 ? 1.3 : 1.0;
+        b.cooldown = Math.max(0, b.cooldown - dt * cdSpeed);
+      }
+    }
+    for (let i = G.missiles.length - 1; i >= 0; i--) {
+      const m = G.missiles[i];
+      m.t += dt;
+      const u = clamp(m.t / m.duration, 0, 1);
+      m.x = m.sx + (m.tx - m.sx) * u; m.y = m.sy + (m.ty - m.sy) * u;
+
+      if (m.type === 'mirv' && !m.isWarhead && !m.splitDone && u >= 0.55) {
+        m.splitDone = true;
+        const targetN = m.targetOwnerId > 0 ? G.nations[m.targetOwnerId] : null;
+        const targets = [];
+        if (targetN && targetN.alive && targetN.tiles > 0) {
+          for (let tries = 0; tries < 220 && targets.length < 12; tries++) {
+            const rx = Math.floor(Math.random() * MAP_W), ry = Math.floor(Math.random() * MAP_H);
+            if (G.owner[ry * MAP_W + rx] === targetN.id) targets.push([rx, ry]);
+          }
+        }
+        if (targets.length === 0) {
+          for (let k = 0; k < 10; k++) targets.push([clamp(m.tx + (Math.random() - 0.5) * 45, 2, MAP_W - 3), clamp(m.ty + (Math.random() - 0.5) * 45, 2, MAP_H - 3)]);
+        }
+        for (const [wx, wy] of targets) {
+          G.missiles.push({
+            id: G.nextEntityId++, type: 'mirv', ownerId: m.ownerId, targetOwnerId: m.targetOwnerId,
+            sx: m.x, sy: m.y, tx: wx, ty: wy, x: m.x, y: m.y,
+            t: 0, duration: Math.max(0.8, Math.hypot(wx - m.x, wy - m.y) / 62), splitDone: true, isWarhead: true
+          });
+        }
+        G.shockwaves.push({ x: m.x, y: m.y, r: 1, maxR: 12, color: '#f43f5e', life: 0.4, maxLife: 0.4 });
+        G.missiles.splice(i, 1);
+        continue;
+      }
+
+      let intercepted = false;
+      for (const b of G.buildings) {
+        if (b.type !== 'sam' || b.cooldown > 0 || b.ownerId === m.ownerId) continue;
+        const samOwner = G.nations[b.ownerId];
+        if (samOwner && samOwner.allies.has(m.ownerId)) continue;
+        if (Math.hypot(b.x - m.x, b.y - m.y) <= BUILDING_DEFS.sam.radius) {
+          b.cooldown = b.maxCooldown;
+          const success = Math.random() < NUKE_DEFS[m.type].interceptChance;
+          G.samMissiles.push({ sx: b.x, sy: b.y, tx: m.x, ty: m.y, life: 0.25, maxLife: 0.25, success });
+          sfx.play('sam');
+          if (success) {
+            intercepted = true;
+            G.shockwaves.push({ x: m.x, y: m.y, r: 1, maxR: 9, color: '#38bdf8', life: 0.35, maxLife: 0.35 });
+            sfx.play('intercept');
+            if (b.ownerId === G.playerId || m.ownerId === G.playerId) addLog(`📡 SAMが ${NUKE_DEFS[m.type].name} を迎撃！`, 'text-sky-300');
+            break;
+          }
+        }
+      }
+      if (intercepted) { G.missiles.splice(i, 1); continue; }
+      if (u >= 1) { detonateNuke(m); G.missiles.splice(i, 1); }
+    }
+    for (let i = G.samMissiles.length - 1; i >= 0; i--) {
+      G.samMissiles[i].life -= dt;
+      if (G.samMissiles[i].life <= 0) G.samMissiles.splice(i, 1);
+    }
+  }
+
+  function checkVictoryCondition() {
+    let topN = null, aliveCount = 0;
+    for (let i = 1; i < G.nations.length; i++) {
+      const n = G.nations[i];
+      if (n.alive && n.tiles > 0) { aliveCount++; if (!topN || n.tiles > topN.tiles) topN = n; }
+    }
+    const p = G.nations[G.playerId];
+    if (!p.alive) { endMatch(false, topN ? `${topN.name} に制圧されました` : '領土をすべて失いました'); return; }
+    if (topN && (topN.tiles / G.map.landCount >= VICTORY_RATIO || aliveCount === 1)) {
+      endMatch(topN.id === G.playerId, `${topN.name} が全陸地の ${((topN.tiles / G.map.landCount) * 100).toFixed(1)}% を制覇しました！`);
+    }
+  }
+
+  function endMatch(playerWon, subtitle) {
+    G.phase = 'ended';
+    const p = G.nations[G.playerId];
+    document.getElementById('endTitle').textContent = playerWon ? '🏆 勝利！' : '💀 敗北...';
+    document.getElementById('endTitle').className = playerWon ? 'text-3xl font-black text-emerald-400' : 'text-3xl font-black text-rose-400';
+    document.getElementById('endSubtitle').textContent = subtitle;
+    const items = [
+      ['最終領土率', ((p.tiles / G.map.landCount) * 100).toFixed(1) + '%'],
+      ['撃破兵力', fmtNum(p.stats.kills)],
+      ['建設・建造数', p.stats.built],
+      ['核使用数', p.stats.nukes],
+      ['総獲得ゴールド', fmtNum(p.stats.goldEarned)],
+      ['締結同盟数', p.stats.alliances]
+    ];
+    document.getElementById('endStatsGrid').innerHTML = items.map(([k, v]) => `
+      <div class="bg-slate-900/80 border border-slate-700/70 rounded-xl p-2.5">
+        <div class="text-[10px] text-slate-400 font-bold">${k}</div>
+        <div class="text-base font-black text-white mt-0.5">${v}</div>
+      </div>
+    `).join('');
+    document.getElementById('endModal').classList.remove('hidden');
+  }
+
+  /* =========================================================================
+     12. HIGH-DPI CANVAS RENDERER (SUPPLY LINES, RESOURCES, ARROWS, OVERLAYS)
+     ========================================================================= */
+  function rebuildMapPixels() {
+    const base = G.map.baseTerrainRGB, owner = G.owner, fallout = G.fallout, nations = G.nations;
+    const political = viewMode === 'political';
+
+    for (let y = 0; y < MAP_H; y++) {
+      const row = y * MAP_W;
+      for (let x = 0; x < MAP_W; x++) {
+        const idx = row + x;
+        const baseCol = base[idx], ow = owner[idx];
+        let r = baseCol & 255, g = (baseCol >> 8) & 255, b = (baseCol >> 16) & 255;
+
+        if (ow > 0) {
+          const n = nations[ow];
+          if (political) {
+            const [nr, ng, nb] = n.rgb;
+            const isBorder = (x > 0 && owner[idx - 1] !== ow) || (x < MAP_W - 1 && owner[idx + 1] !== ow) ||
+                             (y > 0 && owner[idx - MAP_W] !== ow) || (y < MAP_H - 1 && owner[idx + MAP_W] !== ow);
+            if (isBorder) { r = Math.round(nr * 0.38); g = Math.round(ng * 0.38); b = Math.round(nb * 0.38); }
+            else { r = Math.round(r * 0.36 + nr * 0.64); g = Math.round(g * 0.36 + ng * 0.64); b = Math.round(b * 0.36 + nb * 0.64); }
+          } else {
+            // Geopolitics Threat Heatmap overlay on terrain
+            const t = clamp(n.threat / 100, 0, 1);
+            if (t > 0.1) {
+              r = Math.round(r * (1 - t * 0.55) + 239 * (t * 0.55));
+              g = Math.round(g * (1 - t * 0.55) + 68 * (t * 0.55));
+              b = Math.round(b * (1 - t * 0.55) + 68 * (t * 0.55));
+            }
+          }
+        }
+        const fo = fallout[idx];
+        if (fo > 0.02) {
+          const f = Math.min(0.85, fo);
+          r = Math.round(r * (1 - f) + 32 * f); g = Math.round(g * (1 - f) + 28 * f); b = Math.round(b * (1 - f) + 26 * f);
+        }
+        mapPixels32[idx] = (255 << 24) | (b << 16) | (g << 8) | r;
+      }
+    }
+    mapOffCtx.putImageData(mapImgData, 0, 0);
+    G.dirtyMap = false;
+  }
+
+  function renderGame() {
+    const dpr = window.devicePixelRatio || 1;
+    const vw = canvas.width / dpr, vh = canvas.height / dpr;
+
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.fillStyle = '#060b16';
+    ctx.fillRect(0, 0, vw, vh);
+
+    if (!G) { ctx.restore(); return; }
+    if (G.dirtyMap) rebuildMapPixels();
+
+    const nowMs = performance.now();
+    ctx.save();
+    ctx.translate(vw / 2, vh / 2);
+    ctx.scale(cam.zoom, cam.zoom);
+    ctx.translate(-cam.x, -cam.y);
+    ctx.imageSmoothingEnabled = cam.zoom < 2.2;
+    ctx.drawImage(mapOffscreen, 0, 0);
+
+    // 1. Strategic Resource Nodes
+    for (const r of G.map.resources) {
+      const sz = Math.max(2.5, 6.2 / Math.sqrt(cam.zoom));
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, sz * 1.45, 0, Math.PI * 2);
+      ctx.fillStyle = r.color + '28';
+      ctx.fill();
+      ctx.strokeStyle = r.color + 'aa';
+      ctx.lineWidth = 0.9 / cam.zoom;
+      ctx.stroke();
+      ctx.font = `${sz * 1.25}px sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(r.icon, r.x, r.y);
+    }
+
+    // 2. Supply Chain Network Lines (City <-> Factory <-> Port <-> Resource)
+    const cargoPhase = (nowMs * 0.00045) % 1;
+    for (const l of G.supplyLinks) {
+      ctx.beginPath();
+      ctx.moveTo(l.x1, l.y1);
+      ctx.lineTo(l.x2, l.y2);
+      ctx.strokeStyle = l.blockaded ? 'rgba(244, 63, 94, 0.7)' : 'rgba(56, 189, 248, 0.55)';
+      ctx.lineWidth = 1.35 / cam.zoom;
+      ctx.setLineDash([3 / cam.zoom, 2.5 / cam.zoom]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Animated cargo pulse dot along active supply chain
+      if (!l.blockaded) {
+        const px = l.x1 + (l.x2 - l.x1) * cargoPhase;
+        const py = l.y1 + (l.y2 - l.y1) * cargoPhase;
+        ctx.beginPath();
+        ctx.arc(px, py, 1.5 / Math.sqrt(cam.zoom), 0, Math.PI * 2);
+        ctx.fillStyle = '#fde047';
+        ctx.fill();
+      }
+    }
+
+    // 3. Construction Synergy Preview Lines (When building tool is selected)
+    if (G.phase === 'playing' && BUILDING_DEFS[activeTool] && cam.worldTx >= 0 && cam.worldTx < MAP_W && cam.worldTy >= 0 && cam.worldTy < MAP_H) {
+      const syn = previewSynergyAt(G.playerId, activeTool, cam.worldTx, cam.worldTy);
+      for (const lk of syn.links) {
+        ctx.beginPath();
+        ctx.moveTo(cam.worldTx, cam.worldTy);
+        ctx.lineTo(lk.x, lk.y);
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 2.0 / cam.zoom;
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(cam.worldTx, cam.worldTy, LINK_RANGE, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.28)';
+      ctx.lineWidth = 1 / cam.zoom;
+      ctx.stroke();
+    }
+
+    // 4. Active Attack Direction Arrows
+    for (const a of G.attacks) {
+      const n = G.nations[a.attackerId];
+      if (!n) continue;
+      ctx.beginPath();
+      ctx.moveTo(a.startX, a.startY);
+      ctx.lineTo(a.targetX, a.targetY);
+      ctx.strokeStyle = n.isPlayer ? 'rgba(254, 240, 138, 0.7)' : 'rgba(244, 63, 94, 0.45)';
+      ctx.lineWidth = 1.8 / cam.zoom;
+      ctx.setLineDash([4 / cam.zoom, 3 / cam.zoom]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // 5. Spawn Markers
+    if (G.phase === 'spawn') {
+      const pulse = 0.75 + 0.25 * Math.sin(nowMs * 0.008);
+      for (let i = 1; i < G.nations.length; i++) {
+        const n = G.nations[i];
+        if (n.spawnX < 0) continue;
+        ctx.beginPath();
+        ctx.arc(n.spawnX, n.spawnY, (n.isPlayer ? 5.5 : 3.2) * pulse, 0, Math.PI * 2);
+        ctx.fillStyle = n.color; ctx.fill();
+        ctx.lineWidth = (n.isPlayer ? 1.8 : 0.9) / cam.zoom * 2;
+        ctx.strokeStyle = '#ffffff'; ctx.stroke();
+      }
+    }
+
+    // 6. Buildings
+    for (const b of G.buildings) {
+      const n = G.nations[b.ownerId];
+      if (!n) continue;
+      if (b.type === 'defense') {
+        ctx.beginPath(); ctx.arc(b.x, b.y, BUILDING_DEFS.defense.radius, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)'; ctx.fillStyle = 'rgba(56, 189, 248, 0.06)';
+        ctx.lineWidth = 1 / cam.zoom; ctx.fill(); ctx.stroke();
+      } else if (b.type === 'sam') {
+        const r = BUILDING_DEFS.sam.radius;
+        ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(52, 211, 153, 0.38)'; ctx.fillStyle = 'rgba(16, 185, 129, 0.05)';
+        ctx.lineWidth = 1 / cam.zoom; ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(b.x, b.y);
+        ctx.lineTo(b.x + Math.cos(b.radarAngle) * r, b.y + Math.sin(b.radarAngle) * r);
+        ctx.strokeStyle = 'rgba(52, 211, 153, 0.7)'; ctx.stroke();
+      }
+
+      const sz = Math.max(2.6, 7.2 / Math.sqrt(cam.zoom));
+      ctx.beginPath(); ctx.arc(b.x, b.y, sz, 0, Math.PI * 2);
+      ctx.fillStyle = b.blockaded ? 'rgba(127, 29, 29, 0.92)' : 'rgba(15, 23, 42, 0.9)';
+      ctx.fill();
+      ctx.lineWidth = 1.3 / cam.zoom;
+      ctx.strokeStyle = b.blockaded ? '#f43f5e' : n.color;
+      ctx.stroke();
+
+      ctx.font = `${sz * 1.25}px sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(BUILDING_DEFS[b.type].icon, b.x, b.y + 0.2);
+    }
+
+    // 7. Ships
+    for (const s of G.ships) {
+      const n = G.nations[s.ownerId];
+      if (!n) continue;
+      const sz = Math.max(2.2, 5.4 / Math.sqrt(cam.zoom));
+      ctx.beginPath(); ctx.arc(s.x, s.y, sz * 1.35, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.22)'; ctx.fill();
+      ctx.beginPath(); ctx.arc(s.x, s.y, sz, 0, Math.PI * 2);
+      ctx.fillStyle = n.color; ctx.fill();
+      ctx.lineWidth = 1 / cam.zoom; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+      const icon = s.type === 'warship' ? '🚢' : s.type === 'trade' ? '💰' : '🚤';
+      ctx.font = `${sz * 1.2}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(icon, s.x, s.y);
+      if (s.type === 'transport') {
+        ctx.font = `bold ${Math.max(2.6, 6.2 / cam.zoom)}px Inter, sans-serif`;
+        ctx.fillStyle = '#ffffff'; ctx.fillText(fmtNum(s.troops), s.x, s.y - sz - 2.2);
+      }
+    }
+
+    // 8. Missiles, SAMs, Ripples, Shockwaves & Particles
+    for (const m of G.missiles) {
+      const def = NUKE_DEFS[m.type], u = clamp(m.t / m.duration, 0, 1);
+      const arcH = Math.sin(u * Math.PI) * (m.type === 'mirv' ? 32 : 18);
+      ctx.beginPath(); ctx.moveTo(m.sx, m.sy);
+      ctx.quadraticCurveTo((m.sx + m.tx) / 2, (m.sy + m.ty) / 2 - (m.type === 'mirv' ? 64 : 36), m.tx, m.ty);
+      ctx.strokeStyle = 'rgba(244, 63, 94, 0.45)'; ctx.lineWidth = 1.2 / cam.zoom;
+      ctx.setLineDash([3 / cam.zoom, 3 / cam.zoom]); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(m.x, m.y - arcH, 2.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.strokeStyle = def.color; ctx.stroke();
+    }
+    for (const sm of G.samMissiles) {
+      ctx.beginPath(); ctx.moveTo(sm.sx, sm.sy); ctx.lineTo(sm.tx, sm.ty);
+      ctx.strokeStyle = sm.success ? '#38bdf8' : '#94a3b8'; ctx.lineWidth = 1.8 / cam.zoom; ctx.stroke();
+    }
+    for (const cr of G.clickRipples) {
+      const p = 1 - cr.life / cr.maxLife;
+      ctx.beginPath(); ctx.arc(cr.x, cr.y, 2 + p * 14, 0, Math.PI * 2);
+      ctx.strokeStyle = cr.color; ctx.globalAlpha = 1 - p; ctx.lineWidth = 2 / cam.zoom; ctx.stroke(); ctx.globalAlpha = 1;
+    }
+    for (const sw of G.shockwaves) {
+      ctx.beginPath(); ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+      ctx.strokeStyle = sw.color; ctx.globalAlpha = clamp(sw.life / sw.maxLife, 0, 1);
+      ctx.lineWidth = 2.4 / cam.zoom; ctx.stroke(); ctx.globalAlpha = 1;
+    }
+    for (const p of G.particles) {
+      ctx.fillStyle = p.color; ctx.globalAlpha = clamp(p.life / p.maxLife, 0, 1);
+      ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size); ctx.globalAlpha = 1;
+    }
+    for (let i = G.pings.length - 1; i >= 0; i--) {
+      const pg = G.pings[i];
+      if (G.time > pg.expires) { G.pings.splice(i, 1); continue; }
+      ctx.beginPath(); ctx.arc(pg.x, pg.y, 4 + ((nowMs * 0.012) % 8), 0, Math.PI * 2);
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.8 / cam.zoom; ctx.stroke();
+      ctx.font = `${10 / Math.sqrt(cam.zoom)}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText('🎯', pg.x, pg.y);
+    }
+    for (const fe of G.floatingEmojis) {
+      ctx.globalAlpha = clamp(fe.life / 2.2, 0, 1);
+      ctx.font = `${14 / Math.sqrt(cam.zoom)}px sans-serif`; ctx.textAlign = 'center'; ctx.fillText(fe.emoji, fe.x, fe.y); ctx.globalAlpha = 1;
+    }
+
+    ctx.restore(); // End World Transform
+
+    // Screen-Space Nation Labels
+    if (G.phase === 'playing') {
+      let topId = -1, topTiles = -1;
+      for (let i = 1; i < G.nations.length; i++) {
+        if (G.nations[i].alive && G.nations[i].tiles > topTiles) { topTiles = G.nations[i].tiles; topId = i; }
+      }
+      const pNation = G.nations[G.playerId];
+      for (let i = 1; i < G.nations.length; i++) {
+        const n = G.nations[i];
+        if (!n.alive || n.tiles < 12) continue;
+        const sc = worldToScreen(n.sumX / n.tiles, n.sumY / n.tiles);
+        if (sc.x < -60 || sc.x > vw + 60 || sc.y < -40 || sc.y > vh + 40) continue;
+        const fontSize = clamp(Math.sqrt(n.tiles) * 0.36 * Math.sqrt(cam.zoom), 9, 20);
+        let badges = '';
+        if (n.id === topId) badges += '👑';
+        if (pNation && pNation.allies.has(n.id)) badges += '🤝';
+        if (G.time < n.traitorUntil) badges += '💀';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = `800 ${fontSize}px 'Inter', 'Noto Sans JP', sans-serif`;
+        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(2, 6, 23, 0.88)';
+        const label = (badges ? badges + ' ' : '') + n.name;
+        ctx.strokeText(label, sc.x, sc.y - fontSize * 0.45);
+        ctx.fillStyle = n.isPlayer ? '#fef08a' : '#f8fafc';
+        ctx.fillText(label, sc.x, sc.y - fontSize * 0.45);
+        ctx.font = `700 ${Math.max(8.5, fontSize * 0.78)}px Inter, monospace`;
+        const troopStr = fmtNum(getTroops(n));
+        ctx.strokeText(troopStr, sc.x, sc.y + fontSize * 0.55);
+        ctx.fillStyle = '#e2e8f0'; ctx.fillText(troopStr, sc.x, sc.y + fontSize * 0.55);
+      }
+    }
+
+    ctx.restore();
+    renderMinimap();
+  }
+
+  function renderMinimap() {
+    if (!G) return;
+    mctx.drawImage(mapOffscreen, 0, 0, minimapCanvas.width, minimapCanvas.height);
+    const sx = minimapCanvas.width / MAP_W, sy = minimapCanvas.height / MAP_H;
+    for (const m of G.missiles) {
+      mctx.fillStyle = '#f43f5e'; mctx.beginPath(); mctx.arc(m.tx * sx, m.ty * sy, 3.2, 0, Math.PI * 2); mctx.fill();
+    }
+    const dpr = window.devicePixelRatio || 1;
+    const tl = screenToWorld(0, 0), br = screenToWorld(canvas.width / dpr, canvas.height / dpr);
+    mctx.strokeStyle = '#ffffff'; mctx.lineWidth = 1.5;
+    mctx.strokeRect(tl.x * sx, tl.y * sy, (br.x - tl.x) * sx, (br.y - tl.y) * sy);
+  }
+
+  /* =========================================================================
+     13. HUD, INSPECTOR TOOLTIP & RADIAL MENU
+     ========================================================================= */
+  function showHUD(v) {
+    ['hudTopLeft', 'hudTopRight', 'hudBottomLeft', 'hudBottomCenter', 'hudBottomRight']
+      .forEach(id => document.getElementById(id).classList.toggle('hidden', !v));
+  }
+
+  function addLog(msg, cls = 'text-slate-200') {
+    const el = document.getElementById('eventLogList');
+    const row = document.createElement('div');
+    row.className = cls; row.textContent = msg;
+    el.prepend(row);
+    while (el.children.length > 28) el.removeChild(el.lastChild);
+  }
+
+  function showNukeWarning(fromName, nukeName, tx, ty) {
+    const wrap = document.getElementById('urgentAlerts');
+    const card = document.createElement('div');
+    card.className = 'glass-strong border-rose-500/80 rounded-xl px-3 py-2 flex items-center justify-between gap-2 pulse-alert';
+    card.innerHTML = `<div class="text-xs font-extrabold text-rose-300">☢️ ${fromName} の ${nukeName} 接近！</div>
+      <button class="px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold">確認</button>`;
+    card.querySelector('button').onclick = () => { cam.x = tx; cam.y = ty; cam.zoom = Math.max(cam.zoom, 3.5); };
+    wrap.appendChild(card);
+    setTimeout(() => card.remove(), 7000);
+  }
+
+  function renderUrgentAlerts() {
+    const wrap = document.getElementById('urgentAlerts');
+    wrap.querySelectorAll('.ally-req').forEach(e => e.remove());
+    for (let i = G.allianceRequests.length - 1; i >= 0; i--) {
+      const req = G.allianceRequests[i];
+      if (G.time > req.expires) { G.allianceRequests.splice(i, 1); continue; }
+      const from = G.nations[req.fromId];
+      if (!from || !from.alive) { G.allianceRequests.splice(i, 1); continue; }
+      const card = document.createElement('div');
+      card.className = 'ally-req glass-strong border-emerald-400/60 rounded-xl px-3 py-2 flex items-center justify-between gap-2';
+      card.innerHTML = `<div class="text-xs font-bold text-emerald-200">🤝 ${from.name} から同盟要請</div>
+        <div class="flex gap-1">
+          <button class="btn-acc px-2 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[10px] font-black">承認</button>
+          <button class="btn-dec px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-[10px] font-bold">拒否</button>
+        </div>`;
+      card.querySelector('.btn-acc').onclick = () => { formAlliance(req.fromId, G.playerId); G.allianceRequests.splice(G.allianceRequests.indexOf(req), 1); renderUrgentAlerts(); };
+      card.querySelector('.btn-dec').onclick = () => { G.allianceRequests.splice(G.allianceRequests.indexOf(req), 1); renderUrgentAlerts(); };
+      wrap.appendChild(card);
+    }
+  }
+
+  function updateHoverInspector() {
+    const tip = document.getElementById('hoverTooltip');
+    if (!G || G.phase !== 'playing' || cam.dragging || radialState) { tip.classList.add('hidden'); return; }
+    const tx = cam.worldTx, ty = cam.worldTy;
+    if (tx < 0 || tx >= MAP_W || ty < 0 || ty >= MAP_H) { tip.classList.add('hidden'); return; }
+
+    let html = '';
+    // 1. Construction Synergy Preview
+    if (BUILDING_DEFS[activeTool]) {
+      const def = BUILDING_DEFS[activeTool];
+      const syn = previewSynergyAt(G.playerId, activeTool, tx, ty);
+      const okLand = G.owner[ty * MAP_W + tx] === G.playerId && (!def.coastal || G.map.isCoastalLand[ty * MAP_W + tx]);
+      html = `<div class="font-extrabold text-sky-300">${def.icon} ${def.name} 建設プレビュー</div>
+        <div class="text-[10px] ${okLand ? 'text-emerald-300' : 'text-rose-400'} mt-0.5">${okLand ? '✅ 建設可能' : '❌ 建設不可（自国領土/沿岸条件）'}</div>
+        <div class="mt-1 pt-1 border-t border-slate-700 space-y-0.5 text-[10px] text-slate-200">
+          <div>接続先: 都市×${syn.cities} / 工場×${syn.factories} / 港×${syn.ports} / 資源×${syn.resources}</div>
+          ${activeTool === 'factory' ? `<div class="text-amber-300 font-bold">予想収益: +${fmtNum(1400 * (1 + Math.min(3, syn.cities) * 0.35) * (1 + syn.resources * 0.5) * (syn.ports > 0 ? 1.3 : 1))}/s</div>` : ''}
+          ${activeTool === 'port' ? `<div class="text-emerald-300 font-bold">貿易船価値ボーナス: +${Math.round(syn.factories * 60 + syn.cities * 20 + syn.resources * 40)}%</div>` : ''}
+        </div>`;
+    } else {
+      // 2. Inspect existing building or resource under cursor
+      const b = G.buildings.find(x => Math.hypot(x.x - tx, x.y - ty) <= 5);
+      if (b) {
+        const def = BUILDING_DEFS[b.type], own = G.nations[b.ownerId];
+        html = `<div class="font-extrabold text-white">${def.icon} ${def.name} <span class="text-slate-400">(${own.name})</span></div>
+          <div class="mt-1 space-y-0.5 text-[10px] text-slate-300">
+            <div>接続: 都市×${b.linkedCities} / 工場×${b.linkedFactories} / 港×${b.linkedPorts} / 資源×${b.linkedResources}</div>
+            ${b.income > 0 ? `<div class="text-amber-300 font-bold">現在収益: +${fmtNum(b.income)}/s</div>` : ''}
+            ${b.blockaded ? `<div class="text-rose-400 font-bold">⚠️ 敵艦により海上封鎖中！</div>` : ''}
+          </div>`;
+      } else {
+        const res = G.map.resources.find(r => Math.hypot(r.x - tx, r.y - ty) <= 5);
+        if (res) {
+          html = `<div class="font-extrabold text-amber-300">${res.icon} ${res.name}</div>
+            <div class="text-[10px] text-slate-200 mt-0.5">${res.desc}</div>`;
+        }
+      }
+    }
+
+    if (html) {
+      tip.innerHTML = html;
+      tip.style.left = Math.min(window.innerWidth - 240, cam.mouseX + 16) + 'px';
+      tip.style.top = Math.min(window.innerHeight - 110, cam.mouseY + 16) + 'px';
+      tip.classList.remove('hidden');
+    } else {
+      tip.classList.add('hidden');
+    }
+  }
+
+  function updateHUD() {
+    if (!G || G.phase === 'ended') return;
+    const p = G.nations[G.playerId];
+    if (!p) return;
+
+    document.getElementById('hudNationColor').style.backgroundColor = p.color;
+    document.getElementById('hudNationName').textContent = p.name;
+    document.getElementById('hudTraitorBadge').classList.toggle('hidden', G.time >= p.traitorUntil);
+    document.getElementById('hudThreatBadge').textContent = `⚠️脅威 ${Math.round(p.threat)}`;
+    document.getElementById('hudTerritoryPct').textContent = ((p.tiles / G.map.landCount) * 100).toFixed(1) + '%';
+    document.getElementById('hudGold').textContent = fmtNum(p.gold);
+    document.getElementById('hudGoldRate').textContent = '+' + fmtNum(p.goldRate) + '/s';
+    document.getElementById('ecoTax').textContent = '+' + fmtNum(p.ecoTax) + '/s';
+    document.getElementById('ecoInd').textContent = '+' + fmtNum(p.ecoInd) + '/s';
+    document.getElementById('ecoSyn').textContent = '+' + fmtNum(p.ecoSyn) + '/s';
+    document.getElementById('ecoTrade').textContent = fmtNum(p.recentTrade) + 'G';
+    document.getElementById('hudPop').textContent = fmtNum(p.pop);
+    document.getElementById('hudMaxPop').textContent = '/ ' + fmtNum(getMaxPop(p));
+    document.getElementById('hudTroops').textContent = fmtNum(getTroops(p));
+    document.getElementById('hudWorkers').textContent = fmtNum(getWorkers(p));
+
+    document.getElementById('costCity').textContent = fmtNum(getBuildingCost(p, 'city'));
+    document.getElementById('costFactory').textContent = fmtNum(getBuildingCost(p, 'factory'));
+    document.getElementById('costPort').textContent = fmtNum(getBuildingCost(p, 'port'));
+    document.getElementById('costDefense').textContent = fmtNum(getBuildingCost(p, 'defense'));
+    document.getElementById('costWarship').textContent = fmtNum(getWarshipCost(p));
+    document.getElementById('costSilo').textContent = fmtNum(getBuildingCost(p, 'silo'));
+    document.getElementById('costSam').textContent = fmtNum(getBuildingCost(p, 'sam'));
+
+    const mins = Math.floor(G.time / 60).toString().padStart(2, '0');
+    const secs = Math.floor(G.time % 60).toString().padStart(2, '0');
+    document.getElementById('gameClockText').textContent = `${mins}:${secs}`;
+
+    const alive = G.nations.slice(1).filter(n => n.alive && n.tiles > 0).sort((a, b) => b.tiles - a.tiles);
+    document.getElementById('hudAliveCount').textContent = `生存: ${alive.length}`;
+    if (alive.length > 0) {
+      const top = alive[0], topPct = (top.tiles / G.map.landCount) * 100;
+      document.getElementById('victoryProgressBar').style.width = Math.min(100, (topPct / 72) * 100) + '%';
+      document.getElementById('victoryLeaderText').textContent = `👑 ${top.name} ${topPct.toFixed(1)}%`;
+    }
+
+    const top10 = alive.slice(0, 10);
+    if (p.alive && !top10.includes(p)) top10.push(p);
+    const lbEl = document.getElementById('leaderboardList');
+    lbEl.innerHTML = top10.map(n => {
+      const rank = alive.indexOf(n) + 1;
+      const pct = ((n.tiles / G.map.landCount) * 100).toFixed(1);
+      const tr = TRAITS[n.trait];
+      return `
+        <div class="lb-row flex items-center justify-between gap-1.5 px-1.5 py-1 rounded-lg cursor-pointer hover:bg-slate-800/90 ${n.isPlayer ? 'bg-sky-500/20 border border-sky-400/40' : ''}" data-nid="${n.id}">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="text-[10px] font-mono text-slate-400 w-3.5">${rank}</span>
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${n.color}"></span>
+            <span class="truncate font-bold ${n.isPlayer ? 'text-sky-200' : 'text-slate-200'}">${p.allies.has(n.id) ? '🤝' : ''}${n.name}</span>
+          </div>
+          <div class="flex items-center gap-1 shrink-0 font-mono text-[10px]">
+            <span class="text-slate-400" title="${tr.label}">${tr.icon}</span>
+            <span class="font-extrabold text-emerald-300 w-9 text-right">${pct}%</span>
+          </div>
+        </div>`;
+    }).join('');
+    lbEl.querySelectorAll('.lb-row').forEach(row => {
+      row.onclick = () => {
+        const n = G.nations[parseInt(row.dataset.nid, 10)];
+        if (n && n.tiles > 0) { cam.x = n.sumX / n.tiles; cam.y = n.sumY / n.tiles; }
+      };
+    });
+
+    const myAtks = G.attacks.filter(a => a.attackerId === G.playerId);
+    const myBoats = G.ships.filter(s => s.ownerId === G.playerId && s.type === 'transport');
+    const atkPanel = document.getElementById('activeAttacksPanel');
+    const atkList = document.getElementById('activeAttacksList');
+    if (myAtks.length === 0 && myBoats.length === 0) atkPanel.classList.add('hidden');
+    else {
+      atkPanel.classList.remove('hidden');
+      atkList.innerHTML = [
+        ...myAtks.map(a => {
+          const tName = a.targetOwnerId > 0 ? G.nations[a.targetOwnerId].name : '中立地帯';
+          const pct = Math.round((a.troops / Math.max(1, a.initialTroops)) * 100);
+          return `<div class="flex items-center justify-between gap-2 bg-slate-900/80 px-2 py-1 rounded-lg text-[11px]">
+            <div class="flex-1 min-w-0">
+              <div class="flex justify-between"><span class="truncate font-bold text-rose-300">⚔️ ${tName}</span><span class="font-mono text-slate-300">${fmtNum(a.troops)}</span></div>
+              <div class="h-1 bg-slate-800 rounded-full mt-0.5 overflow-hidden"><div class="h-full bg-rose-500" style="width:${pct}%"></div></div>
+            </div>
+            <button class="btn-retreat-atk px-1.5 py-0.5 rounded bg-slate-700 hover:bg-rose-600 text-[10px] font-bold" data-id="${a.id}">撤退</button>
+          </div>`;
+        }),
+        ...myBoats.map(s => `<div class="flex items-center justify-between gap-2 bg-slate-900/80 px-2 py-1 rounded-lg text-[11px]">
+          <span class="truncate font-bold text-sky-300">🚤 輸送船 (${fmtNum(s.troops)})</span>
+          <button class="btn-retreat-boat px-1.5 py-0.5 rounded bg-slate-700 hover:bg-rose-600 text-[10px] font-bold" data-id="${s.id}">撤退</button>
+        </div>`)
+      ].join('');
+      atkList.querySelectorAll('.btn-retreat-atk').forEach(b => b.onclick = () => retreatAttack(parseInt(b.dataset.id, 10)));
+      atkList.querySelectorAll('.btn-retreat-boat').forEach(b => b.onclick = () => recallTransport(parseInt(b.dataset.id, 10)));
+    }
+  }
+
+  function openRadialMenu(sx, sy, tx, ty) {
+    if (!G || G.phase !== 'playing' || tx < 0 || tx >= MAP_W || ty < 0 || ty >= MAP_H) return;
+    const idx = ty * MAP_W + tx, ownerId = G.owner[idx], p = G.nations[G.playerId];
+    const items = [];
+    const header = document.getElementById('radialHeader');
+
+    if (ownerId === G.playerId) {
+      header.classList.add('hidden');
+      for (const bt of ['city', 'factory', 'port', 'defense', 'silo', 'sam']) {
+        const def = BUILDING_DEFS[bt], cost = getBuildingCost(p, bt);
+        let disabled = p.gold < cost, reason = `${def.name} (${fmtNum(cost)}G)`;
+        if (def.coastal && !G.map.isCoastalLand[idx]) { disabled = true; reason = '沿岸タイルのみ建設可能'; }
+        items.push({ icon: def.icon, label: def.name.slice(0, 4), tooltip: reason, disabled, action: () => placeBuilding(G.playerId, bt, tx, ty) });
+      }
+      const wCost = getWarshipCost(p);
+      items.push({ icon: '🚢', label: '軍艦', tooltip: p.buildingsCount.port === 0 ? '港が必要' : `軍艦建造 (${fmtNum(wCost)}G)`, disabled: p.gold < wCost || p.buildingsCount.port === 0, action: () => spawnWarship(G.playerId, tx, ty) });
+    } else if (G.map.terrain[idx] >= T_PLAINS) {
+      const targetN = ownerId > 0 ? G.nations[ownerId] : null;
+      if (targetN) {
+        const tr = TRAITS[targetN.trait];
+        header.innerHTML = `<span style="color:${targetN.color}">●</span> ${targetN.name} <span class="text-slate-400 font-normal">| ${tr.icon}${tr.label} | 脅威:${Math.round(targetN.threat)}</span>`;
+        header.classList.remove('hidden');
+      } else header.classList.add('hidden');
+
+      const isAlly = ownerId > 0 && p.allies.has(ownerId);
+      if (!isAlly) {
+        items.push({ icon: '⚔️', label: '侵攻', tooltip: 'スマート侵攻 / 自動上陸', disabled: false, action: () => smartPlayerAttackClick(tx, ty) });
+      }
+      for (const nk of ['atom', 'hydro', 'mirv']) {
+        const def = NUKE_DEFS[nk], disabled = p.buildingsCount.silo === 0 || p.gold < def.cost;
+        items.push({ icon: nk === 'atom' ? '☢️' : nk === 'hydro' ? '💥' : '☄️', label: def.name.slice(0, 4), tooltip: p.buildingsCount.silo === 0 ? 'サイロが必要' : `${def.name} (${fmtNum(def.cost)}G)`, disabled, action: () => launchNuke(G.playerId, nk, tx, ty) });
+      }
+      if (ownerId > 0) {
+        if (!isAlly) {
+          items.push({ icon: '🤝', label: '同盟', tooltip: '同盟要請', disabled: false, action: () => requestAlliance(G.playerId, ownerId) });
+          items.push({ icon: '🕊️', label: '不可侵', tooltip: '60秒不可侵条約', disabled: false, action: () => signNAP(G.playerId, ownerId) });
+          items.push({ icon: '🚫', label: '禁輸', tooltip: '貿易停止切替', disabled: false, action: () => toggleEmbargo(G.playerId, ownerId) });
+        } else {
+          items.push({ icon: '⚔️', label: '援軍', tooltip: '兵力20%送信', disabled: false, action: () => sendAid(G.playerId, ownerId, 'troops') });
+          items.push({ icon: '💰', label: '資金', tooltip: 'ゴールド25%援助', disabled: false, action: () => sendAid(G.playerId, ownerId, 'gold') });
+          items.push({ icon: '💀', label: '裏切り', tooltip: '同盟破棄(30秒防衛-50%)', disabled: false, action: () => betrayAlliance(G.playerId, ownerId) });
+        }
+      }
+      items.push({ icon: '🎯', label: 'ピン', tooltip: '同盟AIへ攻撃目標を指示', disabled: false, action: () => { G.pings.push({ ownerId: G.playerId, x: tx, y: ty, expires: G.time + 15 }); sfx.play('click'); } });
+    } else {
+      header.classList.add('hidden');
+      const wCost = getWarshipCost(p);
+      items.push({ icon: '🚢', label: '軍艦', tooltip: p.buildingsCount.port === 0 ? '港が必要' : `軍艦配備 (${fmtNum(wCost)}G)`, disabled: p.gold < wCost || p.buildingsCount.port === 0, action: () => spawnWarship(G.playerId, tx, ty) });
+    }
+
+    const menu = document.getElementById('radialMenu'), container = document.getElementById('radialItems'), tooltip = document.getElementById('radialTooltip');
+    menu.style.left = clamp(sx, 110, window.innerWidth - 110) + 'px';
+    menu.style.top = clamp(sy, 120, window.innerHeight - 110) + 'px';
+    container.innerHTML = ''; tooltip.classList.add('hidden');
+
+    const radius = 82;
+    items.forEach((it, idx) => {
+      const ang = (idx / items.length) * Math.PI * 2 - Math.PI / 2;
+      const btn = document.createElement('div');
+      btn.className = 'radial-item' + (it.disabled ? ' disabled' : '');
+      btn.style.left = (Math.cos(ang) * radius) + 'px'; btn.style.top = (Math.sin(ang) * radius) + 'px';
+      btn.innerHTML = `<span class="text-lg leading-none">${it.icon}</span><span class="mt-0.5">${it.label}</span>`;
+      btn.onmouseenter = () => { tooltip.textContent = it.tooltip; tooltip.classList.remove('hidden'); };
+      btn.onmouseleave = () => tooltip.classList.add('hidden');
+      btn.onclick = e => { e.stopPropagation(); if (!it.disabled) { it.action(); closeRadialMenu(); } };
+      container.appendChild(btn);
+    });
+    menu.classList.remove('hidden');
+    radialState = { tx, ty };
+  }
+
+  function closeRadialMenu() { document.getElementById('radialMenu').classList.add('hidden'); radialState = null; }
+
+  /* =========================================================================
+     14. PRECISION INPUT HANDLING (6PX CLICK/DRAG SEPARATION + HOLD EXPAND)
+     ========================================================================= */
+  function updateToolButtons() {
+    document.querySelectorAll('#hudBottomCenter .tool-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === activeTool));
+  }
+  function updateAutoExpandBtn() {
+    const b = document.getElementById('btnAutoExpand');
+    b.textContent = autoExpand ? '自動:ON' : '自動:OFF';
+    b.className = autoExpand
+      ? 'text-[10px] font-extrabold py-0.5 rounded bg-emerald-500 text-slate-950 border border-emerald-300 shadow'
+      : 'text-[10px] font-extrabold py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300';
+  }
+
+  function executeLeftClickAction(tx, ty) {
+    if (!G || tx < 0 || tx >= MAP_W || ty < 0 || ty >= MAP_H) return;
+    if (G.phase === 'spawn') {
+      if (G.map.terrain[ty * MAP_W + tx] >= T_PLAINS) {
+        G.nations[G.playerId].spawnX = tx;
+        G.nations[G.playerId].spawnY = ty;
+        finishSpawnPhase();
+      } else {
+        showToast('📍 陸地をクリックして建国してください', 'border-sky-400/70 text-sky-200');
+      }
+      return;
+    }
+    if (G.phase !== 'playing') return;
+
+    if (activeTool === 'attack') smartPlayerAttackClick(tx, ty);
+    else if (BUILDING_DEFS[activeTool]) { if (placeBuilding(G.playerId, activeTool, tx, ty)) { activeTool = 'attack'; updateToolButtons(); } }
+    else if (activeTool === 'warship') { if (spawnWarship(G.playerId, tx, ty)) { activeTool = 'attack'; updateToolButtons(); } }
+    else if (NUKE_DEFS[activeTool]) { if (launchNuke(G.playerId, activeTool, tx, ty)) { activeTool = 'attack'; updateToolButtons(); } }
+  }
+
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+  canvas.addEventListener('mousedown', e => {
+    sfx.init();
+    cam.dragging = true;
+    cam.dragButton = e.button;
+    cam.dragStartX = cam.lastX = e.clientX;
+    cam.dragStartY = cam.lastY = e.clientY;
+    cam.dragDist = 0;
+    if (e.button === 0) { cam.leftDown = true; cam.holdTimer = 0; }
+    if (e.button !== 0) closeRadialMenu();
+  });
+
+  window.addEventListener('mousemove', e => {
+    cam.mouseX = e.clientX; cam.mouseY = e.clientY;
+    const w = screenToWorld(e.clientX, e.clientY);
+    cam.worldTx = w.tx; cam.worldTy = w.ty;
+
+    if (cam.dragging) {
+      const dx = e.clientX - cam.lastX, dy = e.clientY - cam.lastY;
+      cam.dragDist += Math.hypot(dx, dy);
+      if (cam.dragDist > 6) {
+        cam.x = clamp(cam.x - dx / cam.zoom, 0, MAP_W);
+        cam.y = clamp(cam.y - dy / cam.zoom, 0, MAP_H);
+      }
+      cam.lastX = e.clientX; cam.lastY = e.clientY;
+    }
+    updateHoverInspector();
+  });
+
+  window.addEventListener('mouseup', e => {
+    if (e.button === 0) cam.leftDown = false;
+    if (!cam.dragging) return;
+    const wasClick = cam.dragDist <= 6;
+    const btn = cam.dragButton;
+    cam.dragging = false; cam.dragButton = -1;
+
+    if (wasClick) {
+      const w = screenToWorld(e.clientX, e.clientY);
+      if (btn === 0) {
+        if (radialState) { closeRadialMenu(); return; }
+        executeLeftClickAction(w.tx, w.ty);
+      } else if (btn === 2) {
+        openRadialMenu(e.clientX, e.clientY, w.tx, w.ty);
+      }
+    }
+  });
+
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    const before = screenToWorld(e.clientX, e.clientY);
+    cam.zoom = clamp(cam.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15), cam.minZoom, cam.maxZoom);
+    const after = screenToWorld(e.clientX, e.clientY);
+    cam.x = clamp(cam.x + before.x - after.x, 0, MAP_W);
+    cam.y = clamp(cam.y + before.y - after.y, 0, MAP_H);
+  }, { passive: false });
+
+  let mmDrag = false;
+  function jumpFromMinimap(e) {
+    const rect = minimapCanvas.getBoundingClientRect();
+    cam.x = clamp(((e.clientX - rect.left) / rect.width) * MAP_W, 0, MAP_W);
+    cam.y = clamp(((e.clientY - rect.top) / rect.height) * MAP_H, 0, MAP_H);
+  }
+  minimapCanvas.addEventListener('mousedown', e => { mmDrag = true; jumpFromMinimap(e); });
+  window.addEventListener('mousemove', e => { if (mmDrag) jumpFromMinimap(e); });
+  window.addEventListener('mouseup', () => { mmDrag = false; });
+
+  window.addEventListener('keydown', e => {
+    if (document.activeElement.tagName === 'INPUT') return;
+    const k = e.key.toLowerCase();
+    cam.keys[k] = true;
+    if (k === ' ') {
+      e.preventDefault();
+      viewMode = viewMode === 'political' ? 'geopolitics' : 'political';
+      document.getElementById('btnViewToggle').textContent = viewMode === 'political' ? '🗺️ 政治図' : '🌋 地政学図';
+      if (G) G.dirtyMap = true;
+    } else if (k === 'escape') { activeTool = 'attack'; updateToolButtons(); closeRadialMenu(); }
+    else if (['1','2','3','4'].includes(k)) setAttackRatio(parseInt(k, 10) * 25);
+    else if (k === 'q') setAttackRatio(clamp(Math.round((G?.nations[G.playerId]?.attackRatio || 0.5) * 100) - 10, 10, 100));
+    else if (k === 'e') setAttackRatio(clamp(Math.round((G?.nations[G.playerId]?.attackRatio || 0.5) * 100) + 10, 10, 100));
+    else if (k === 'c') { activeTool = 'city'; updateToolButtons(); }
+    else if (k === 'f') { activeTool = 'factory'; updateToolButtons(); }
+    else if (k === 'p') { activeTool = 'port'; updateToolButtons(); }
+    else if (k === 'd') { activeTool = 'defense'; updateToolButtons(); }
+    else if (k === 'w') { activeTool = 'warship'; updateToolButtons(); }
+    else if (k === 'm') { activeTool = 'silo'; updateToolButtons(); }
+    else if (k === 's') { activeTool = 'sam'; updateToolButtons(); }
+    else if (k === 'n') { activeTool = 'atom'; updateToolButtons(); }
+  });
+  window.addEventListener('keyup', e => { cam.keys[e.key.toLowerCase()] = false; });
+
+  function setAttackRatio(pct) {
+    document.getElementById('sliderAttackRatio').value = pct;
+    document.getElementById('valAttackRatio').textContent = pct + '%';
+    if (G && G.nations[G.playerId]) G.nations[G.playerId].attackRatio = pct / 100;
+  }
+
+  /* =========================================================================
+     15. LOBBY & UI WIRING
+     ========================================================================= */
+  function renderLobbyPreview() {
+    const prevCanvas = document.getElementById('lobbyPreviewCanvas'), pctx = prevCanvas.getContext('2d');
+    const map = generateMapData(settings.mapId, settings.seed);
+    const tmp = document.createElement('canvas'); tmp.width = MAP_W; tmp.height = MAP_H;
+    const tctx = tmp.getContext('2d'), img = tctx.createImageData(MAP_W, MAP_H);
+    new Uint32Array(img.data.buffer).set(map.baseTerrainRGB);
+    tctx.putImageData(img, 0, 0);
+    pctx.drawImage(tmp, 0, 0, prevCanvas.width, prevCanvas.height);
+    const sx = prevCanvas.width / MAP_W, sy = prevCanvas.height / MAP_H;
+    for (const r of map.resources) {
+      pctx.fillStyle = r.color; pctx.beginPath(); pctx.arc(r.x * sx, r.y * sy, 3, 0, Math.PI * 2); pctx.fill();
+    }
+  }
+
+  const colorPicker = document.getElementById('colorPicker');
+  COLORS.forEach(c => {
+    const b = document.createElement('button');
+    b.className = 'w-7 h-7 rounded-full border-2 transition transform hover:scale-110 ' +
+      (c.hex === settings.playerColor ? 'border-white scale-110 ring-2 ring-sky-400' : 'border-slate-700');
+    b.style.backgroundColor = c.hex; b.title = c.name;
+    b.onclick = () => {
+      settings.playerColor = c.hex;
+      colorPicker.querySelectorAll('button').forEach(x => x.className = 'w-7 h-7 rounded-full border-2 border-slate-700 transition transform hover:scale-110');
+      b.className = 'w-7 h-7 rounded-full border-2 border-white scale-110 ring-2 ring-sky-400 transition';
+    };
+    colorPicker.appendChild(b);
+  });
+
+  document.querySelectorAll('.map-opt').forEach(btn => {
+    btn.onclick = () => {
+      settings.mapId = btn.dataset.map;
+      document.querySelectorAll('.map-opt').forEach(b => b.className = 'map-opt px-2.5 py-2 rounded-xl text-xs font-extrabold border border-slate-700 bg-slate-900/80 text-slate-300');
+      btn.className = 'map-opt px-2.5 py-2 rounded-xl text-xs font-extrabold border border-sky-400 bg-sky-500/25 text-sky-200';
+      renderLobbyPreview();
+    };
+  });
+  document.querySelectorAll('.diff-opt').forEach(btn => {
+    btn.onclick = () => {
+      settings.difficulty = btn.dataset.diff;
+      document.querySelectorAll('.diff-opt').forEach(b => b.className = 'diff-opt py-2 rounded-xl text-xs font-extrabold border border-slate-700 bg-slate-900/80 text-slate-300');
+      btn.className = 'diff-opt py-2 rounded-xl text-xs font-extrabold border border-sky-400 bg-sky-500/25 text-sky-200';
+    };
+  });
+
+  document.getElementById('sliderAiCount').oninput = e => { settings.aiCount = parseInt(e.target.value, 10); document.getElementById('valAiCount').textContent = settings.aiCount + 'ヶ国'; };
+  document.getElementById('btnRegenSeed').onclick = () => { settings.seed = Math.floor(Math.random() * 999999); renderLobbyPreview(); };
+  document.getElementById('btnStartMatch').onclick = () => { settings.playerName = document.getElementById('inputPlayerName').value; sfx.init(); startNewMatch(); };
+  document.getElementById('btnInstantStart').onclick = finishSpawnPhase;
+  document.getElementById('radialCenter').onclick = closeRadialMenu;
+
+  document.getElementById('sliderTroopRatio').oninput = e => {
+    const v = parseInt(e.target.value, 10);
+    document.getElementById('valTroopRatio').textContent = v + '%';
+    if (G && G.nations[G.playerId]) G.nations[G.playerId].troopRatio = v / 100;
+  };
+  document.getElementById('sliderAttackRatio').oninput = e => setAttackRatio(parseInt(e.target.value, 10));
+  document.querySelectorAll('.atk-preset').forEach(b => b.onclick = () => setAttackRatio(parseInt(b.dataset.val, 10)));
+  document.getElementById('btnAutoExpand').onclick = () => { autoExpand = !autoExpand; updateAutoExpandBtn(); sfx.play('click'); };
+  document.querySelectorAll('#hudBottomCenter .tool-btn').forEach(b => b.onclick = () => { activeTool = b.dataset.mode; updateToolButtons(); sfx.play('click'); });
+  document.querySelectorAll('.quick-emoji').forEach(b => {
+    b.onclick = () => {
+      if (!G || !G.nations[G.playerId]) return;
+      const p = G.nations[G.playerId];
+      if (p.tiles > 0) G.floatingEmojis.push({ emoji: b.dataset.emoji, x: p.sumX / p.tiles, y: p.sumY / p.tiles, life: 2.2 });
+      addLog(`${p.name}: ${b.dataset.emoji}`, 'text-amber-200');
+      sfx.play('click');
+    };
+  });
+
+  document.getElementById('btnCollapseRight').onclick = () => {
+    const body = document.getElementById('rightPanelBody');
+    const hidden = body.classList.toggle('hidden');
+    document.getElementById('btnCollapseRight').textContent = hidden ? '▲' : '▼';
+  };
+  document.getElementById('btnViewToggle').onclick = () => {
+    viewMode = viewMode === 'political' ? 'geopolitics' : 'political';
+    document.getElementById('btnViewToggle').textContent = viewMode === 'political' ? '🗺️ 政治図' : '🌋 地政学図';
+    if (G) G.dirtyMap = true;
+  };
+  const speeds = [0.5, 1, 2];
+  document.getElementById('btnSpeedToggle').onclick = () => {
+    settings.speed = speeds[(speeds.indexOf(settings.speed) + 1) % speeds.length];
+    document.getElementById('btnSpeedToggle').textContent = settings.speed + 'x';
+  };
+  document.getElementById('btnPauseToggle').onclick = () => { paused = !paused; document.getElementById('btnPauseToggle').textContent = paused ? '▶️' : '⏸️'; };
+  document.getElementById('btnAudioToggle').onclick = () => { sfx.muted = !sfx.muted; document.getElementById('btnAudioToggle').textContent = sfx.muted ? '🔇' : '🔊'; };
+  document.getElementById('btnReturnLobby').onclick = () => {
+    G = null; showHUD(false);
+    document.getElementById('spawnBanner').classList.add('hidden');
+    document.getElementById('victoryBarWrap').classList.add('hidden');
+    document.getElementById('lobbyModal').classList.remove('hidden');
+  };
+  document.getElementById('btnEndRestart').onclick = startNewMatch;
+  document.getElementById('btnEndLobby').onclick = () => { document.getElementById('endModal').classList.add('hidden'); document.getElementById('btnReturnLobby').click(); };
+
+  /* =========================================================================
+     16. RESIZE & 60FPS MAIN LOOP
+     ========================================================================= */
+  function resizeCanvas() {
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.floor(window.innerWidth * dpr);
+    canvas.height = Math.floor(window.innerHeight * dpr);
+  }
+  window.addEventListener('resize', resizeCanvas);
+
+  let lastTime = performance.now(), hudAccum = 0;
+  function mainLoop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    // Smooth WASD / Arrow Pan
+    const panSpd = (230 / cam.zoom) * dt;
+    if (cam.keys['w'] || cam.keys['arrowup']) cam.y -= panSpd;
+    if (cam.keys['s'] || cam.keys['arrowdown']) cam.y += panSpd;
+    if (cam.keys['a'] || cam.keys['arrowleft']) cam.x -= panSpd;
+    if (cam.keys['d'] || cam.keys['arrowright']) cam.x += panSpd;
+    cam.x = clamp(cam.x, 0, MAP_W); cam.y = clamp(cam.y, 0, MAP_H);
+
+    // Left-click hold continuous expansion
+    if (cam.leftDown && cam.dragDist <= 6 && activeTool === 'attack' && G && G.phase === 'playing') {
+      cam.holdTimer += dt;
+      if (cam.holdTimer >= 0.45) {
+        cam.holdTimer = 0;
+        smartPlayerAttackClick(cam.worldTx, cam.worldTy);
+      }
+    }
+
+    stepSimulation(dt);
+    renderGame();
+
+    hudAccum += dt;
+    if (hudAccum >= 0.25) { hudAccum = 0; updateHUD(); }
+    requestAnimationFrame(mainLoop);
+  }
+
+  window.onload = () => {
+    resizeCanvas();
+    renderLobbyPreview();
+    requestAnimationFrame(mainLoop);
+  };
+})();
+</script>
+</body>
+</html>
