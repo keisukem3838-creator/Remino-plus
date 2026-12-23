@@ -1,0 +1,17 @@
+{
+  "name": "Remino+",
+  "short_name": "Remino+",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#07132e",
+  "theme_color": "#07132e",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
