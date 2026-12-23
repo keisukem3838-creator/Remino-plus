@@ -2,7 +2,8 @@
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>サバイバル襲撃 | Remino+</title>
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:#090d19;color:#e9f5ff;font:15px system-ui,sans-serif;display:grid;place-items:center;padding:16px}main{width:min(94vw,900px)}h1{color:#72f6ff;letter-spacing:.1em;margin:0 0 8px}p{color:#b9c9df}canvas{display:block;width:100%;background:#10182c;border:1px solid #4eeaff;border-radius:12px;box-shadow:0 0 28px #00d9ff44;touch-action:none}.bar{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:10px 0}.bar b{color:#fff}.back{color:#72f6ff;text-decoration:none}.help{font-size:13px;color:#aabbd2}
-</style></head><body><main><a class="back" href="index.html">← Remino+に戻る</a><h1>サバイバル襲撃</h1><div class="bar"><b id="stats">HP 100　撃破 0　Lv 1</b><b id="ult">必殺技 0%</b></div><canvas id="game" width="800" height="520"></canvas><p class="help">WASD／矢印キー：移動　｜　マウスクリック：攻撃　｜　Q：必殺技　｜　スマホ：画面をドラッグで移動・タップで攻撃</p><p class="help">アイテム：＋回復　Sスピード　Bバリア　A攻撃力アップ</p></main>
+</style>  <link rel="icon" type="image/svg+xml" href="logo-survival.svg">
+</head><body><main><a class="back" href="index.html">← Remino+に戻る</a><h1>サバイバル襲撃</h1><div class="bar"><b id="stats">HP 100　撃破 0　Lv 1</b><b id="ult">必殺技 0%</b></div><canvas id="game" width="800" height="520"></canvas><p class="help">WASD／矢印キー：移動　｜　マウスクリック：攻撃　｜　Q：必殺技　｜　スマホ：画面をドラッグで移動・タップで攻撃</p><p class="help">アイテム：＋回復　Sスピード　Bバリア　A攻撃力アップ</p></main>
 <script>
 const canvas=document.querySelector("#game"),ctx=canvas.getContext("2d");
 const walls=[{x:170,y:150,w:100,h:36},{x:520,y:100,w:42,h:110},{x:300,y:370,w:130,h:35},{x:640,y:350,w:50,h:75}];
