@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>FrontWARS — リアルタイム地政学領土征服戦略</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: #060b16;
+    font-family: 'Inter', 'Noto Sans JP', sans-serif;
+    color: #e2e8f0;
+  }
+  #gameCanvas {
+    position: fixed; inset: 0; width: 100vw; height: 100vh;
+    display: block; cursor: crosshair; touch-action: none;
+  }
+  .glass {
+    background: rgba(9, 15, 28, 0.86);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.58);
+  }
+  .glass-strong {
+    background: rgba(7, 12, 23, 0.95);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.78);
+  }
+  .custom-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+  .custom-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
+  .custom-scroll::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.55); border-radius: 4px; }
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none;
+    height: 6px; border-radius: 999px; background: rgba(51, 65, 85, 0.9); outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 14px; height: 14px; border-radius: 50%;
+    background: #38bdf8; border: 2px solid #f8fafc; cursor: pointer;
+    box-shadow: 0 0 8px rgba(56, 189, 248, 0.75);
+  }
+  .tool-btn { transition: all 0.14s ease; position: relative; }
+  .tool-btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    border-color: rgba(56, 189, 248, 0.75);
+    background: rgba(30, 41, 59, 0.95);
+  }
+  .tool-btn.active {
+    border-color: #38bdf8;
+    background: rgba(14, 165, 233, 0.3);
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.45);
+  }
+  .tool-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  @keyframes pulseRing {
+    0% { transform: scale(0.96); opacity: 0.85; }
+    50% { transform: scale(1.03); opacity: 1; }
+    100% { transform: scale(0.96); opacity: 0.85; }
+  }
+  .pulse-alert { animation: pulseRing 1.1s infinite; }
+  #radialMenu {
+    position: fixed; pointer-events: none; z-index: 45;
+    transform: translate(-50%, -50%);
+  }
+  .radial-item {
+    position: absolute; pointer-events: auto;
+    width: 60px; height: 60px; margin-left: -30px; margin-top: -30px;
+    border-radius: 9999px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(12, 20, 36, 0.95);
+    border: 1.5px solid rgba(148, 163, 184, 0.38);
+    color: #f8fafc; font-size: 10px; font-weight: 700;
+    cursor: pointer; transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.7);
+  }
+  .radial-item:hover:not(.disabled) {
+    transform: scale(1.14);
+    border-color: #38bdf8;
+    background: rgba(14, 116, 144, 0.96);
+    z-index: 5;
+  }
+  .radial-item.disabled { opacity: 0.38; cursor: not-allowed; filter: grayscale(0.75); }
+  #toastContainer { pointer-events: none; }
+  .toast-msg {
+    animation: toastIn 0.2s ease-out;
+  }
+  @keyframes toastIn {
+    from { opacity: 0; transform: translateY(-8px) scale(0.96); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+</style>
+</head>
+<body>
+
+<!-- Main High-DPI Game Canvas -->
+<canvas id="gameCanvas"></canvas>
+
+<!-- Feedback Toast Container (Zero-Frustration Feedback) -->
+<div id="toastContainer" class="fixed top-14 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-1.5"></div>
+
+<!-- Top-Center Victory Bar & Spawn Banner -->
+<div id="topBanner" class="fixed top-2.5 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-1.5 pointer-events-none">
+  <div id="victoryBarWrap" class="hidden glass rounded-xl px-3.5 py-1.5 flex items-center gap-3 pointer-events-auto">
+    <span class="text-[11px] font-bold text-slate-300 tracking-wide">制覇目標 72%</span>
+    <div class="w-36 sm:w-52 h-2.5 bg-slate-800/90 rounded-full overflow-hidden border border-slate-700">
+      <div id="victoryProgressBar" class="h-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+    </div>
+    <span id="victoryLeaderText" class="text-[11px] font-extrabold text-amber-300 whitespace-nowrap">👑 0.0%</span>
+    <span id="gameClockText" class="text-[11px] font-mono text-slate-400 border-l border-slate-700 pl-2">00:00</span>
+  </div>
+
+  <div id="spawnBanner" class="hidden glass-strong rounded-2xl px-5 py-2.5 flex items-center gap-4 border-sky-400/50 pointer-events-auto pulse-alert">
+    <div class="flex flex-col">
+      <span class="text-sm font-black text-sky-300">📍 建国地点をクリックして即座に開戦</span>
+      <span class="text-[11px] text-slate-300">マップ上の任意の陸地をクリックして首都を配置</span>
+    </div>
+    <div class="text-2xl font-black font-mono text-amber-300" id="spawnTimerText">10s</div>
+    <button id="btnInstantStart" class="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs shadow-lg transition">今すぐ開始</button>
+  </div>
+</div>
+
+<!-- Top-Left Player Command Panel -->
+<div id="hudTopLeft" class="hidden fixed top-2.5 left-2.5 z-30 w-68 sm:w-76 glass rounded-2xl p-3 flex flex-col gap-2">
+  <div class="flex items-center justify-between gap-2">
+    <div class="flex items-center gap-2 min-w-0">
+      <span id="hudNationColor" class="w-3.5 h-3.5 rounded-full ring-2 ring-white/40 shrink-0"></span>
+      <span id="hudNationName" class="font-extrabold text-sm truncate text-white">プレイヤー</span>
+      <span id="hudTraitorBadge" class="hidden text-[10px] px-1.5 py-0.5 rounded bg-rose-600/85 text-white font-bold" title="裏切りペナルティ: 防衛力-50%">💀裏切り</span>
+    </div>
+    <div class="flex items-center gap-1.5">
+      <span id="hudThreatBadge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30" title="国際脅威度（高いと周辺国が包囲網を形成）">⚠️脅威 0</span>
+      <span id="hudTerritoryPct" class="text-xs font-black px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 border border-sky-400/30">0.0%</span>
+    </div>
+  </div>
+
+  <!-- Stats Grid with Economy Hover Breakdown -->
+  <div class="grid grid-cols-2 gap-1.5 text-xs">
+    <div class="relative group bg-slate-900/75 rounded-xl px-2.5 py-1.5 border border-slate-700/60 cursor-help">
+      <div class="text-[10px] text-slate-400 font-semibold flex justify-between">
+        <span>ゴールド</span><span class="text-sky-400 text-[9px]">内訳ⓘ</span>
+      </div>
+      <div class="flex items-baseline justify-between">
+        <span id="hudGold" class="font-extrabold text-amber-300 text-sm">0</span>
+        <span id="hudGoldRate" class="text-[10px] text-emerald-400 font-mono">+0/s</span>
+      </div>
+      <!-- Economy Breakdown Tooltip -->
+      <div class="hidden group-hover:block absolute left-0 top-full mt-1.5 w-52 glass-strong rounded-xl p-2.5 z-50 text-[11px] space-y-1 shadow-2xl">
+        <div class="font-bold text-sky-300 border-b border-slate-700 pb-1">💰 毎秒収支内訳</div>
+        <div class="flex justify-between"><span>領土・労働税収:</span><span id="ecoTax" class="font-mono text-emerald-300">+0/s</span></div>
+        <div class="flex justify-between"><span>工業生産(工場):</span><span id="ecoInd" class="font-mono text-amber-300">+0/s</span></div>
+        <div class="flex justify-between"><span>資源・輸出ボーナス:</span><span id="ecoSyn" class="font-mono text-sky-300">+0/s</span></div>
+        <div class="flex justify-between"><span>直近貿易収入:</span><span id="ecoTrade" class="font-mono text-purple-300">0G</span></div>
+      </div>
+    </div>
+    <div class="bg-slate-900/75 rounded-xl px-2.5 py-1.5 border border-slate-700/60">
+      <div class="text-[10px] text-slate-400 font-semibold">総人口 / 上限</div>
+      <div class="flex items-baseline justify-between">
+        <span id="hudPop" class="font-extrabold text-sky-200 text-sm">0</span>
+        <span id="hudMaxPop" class="text-[10px] text-slate-400 font-mono">/ 0</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Population Split -->
+  <div class="flex flex-col gap-1">
+    <div class="flex justify-between text-[11px] font-bold">
+      <span class="text-rose-300">⚔️ 兵力: <span id="hudTroops">0</span></span>
+      <span class="text-amber-200">👷 労働者: <span id="hudWorkers">0</span></span>
+    </div>
+    <div class="flex items-center gap-2">
+      <span class="text-[10px] text-slate-400 w-10">兵力比</span>
+      <input id="sliderTroopRatio" type="range" min="15" max="95" value="68" class="flex-1">
+      <span id="valTroopRatio" class="text-[11px] font-mono font-bold text-sky-300 w-8 text-right">68%</span>
+    </div>
+  </div>
+</div>
