@@ -571,6 +571,8 @@
   #lobby-code { font-size:44px; letter-spacing:8px; color:#fbbf24; }
   #lobby-count { font-size:64px; font-weight:900; color:#fbbf24; min-height:76px; }
   html.in-game body.net-pause, html.in-game body.net-pause * { cursor:auto !important; }
+  .feed-item.player-feed { border:2px solid #ffd23e; background:rgba(80,60,0,.85);
+    font-size:17px; font-weight:900; }
 </style>
 </head>
 <body>
@@ -594,7 +596,7 @@
     <div class="score-mid">
       <div class="goal-note">先に500で勝利</div>
       <div id="lives">♥♥♥</div>
-      <div class="lives-label">あなたの残り命</div>
+      <div class="lives-label">あなたの死亡回数</div>
       <div id="alive-line">生存 <span class="blue">20</span> - <span class="red">20</span></div>
     </div>
     <div class="score-side enemy">
@@ -665,7 +667,7 @@
   <div class="game-sub"><span style="color:#6db3ff">味方20人＋あなた</span> VS <span style="color:#ff5148">敵20人</span> ― 先に500人討伐したチームの勝ち</div>
   <div class="rules-box">
     <div><span class="blue">味方</span>と<span class="red">敵</span>、先に<b>500人討伐</b>したチームが勝利</div>
-    <div>ボットは倒されても数秒で復活。あなたは<b>3回死んだら復活できない</b>（味方を観戦して応援）</div>
+    <div>ボットもあなたも、倒されても数秒で復活。<b>何回死んでも復活できる</b>よ</div>
     <div>リングで倒れても死亡に数え、相手チームの討伐になる</div>
     <div>登れる<b>タワー</b>（頂上にルート）、入口2か所の<b>地下通路</b>、丘のスロープあり。ミニマップの<b style="color:#f59e0b">橙＝タワー</b>、<b style="color:#c084fc">紫＝地下入口</b></div>
   </div>
@@ -679,13 +681,15 @@
   <div id="online-panel">
     <div class="online-title">🌐 オンライン対戦（部屋コード）</div>
     <div class="online-row">
-      <input id="online-name" maxlength="12" placeholder="名前" autocomplete="off">
+      <label for="online-name" style="font-weight:900">名前設定</label>
+      <input id="online-name" maxlength="12" placeholder="あなたの名前" autocomplete="off" style="font-weight:900;text-align:center">
       <button class="online-btn" id="online-create-btn">部屋を作る</button>
     </div>
     <div class="online-row" style="margin-top:8px">
       <input id="online-code" maxlength="6" inputmode="numeric" placeholder="6桁コード" autocomplete="off">
       <button class="online-btn red" id="online-join-btn">入る</button>
     </div>
+    <div style="font-size:12px;color:rgba(255,255,255,.6);margin-top:4px">名前は保存されて次回も残るよ。相手の画面・頭上・キルフィードに表示されるよ</div>
     <div id="online-status"></div>
     <div id="online-ver"></div>
   </div>
@@ -2442,7 +2446,7 @@ function updateScoreHUD() {
   $("enemy-score").textContent = G.enemyKills;
   $("ally-score-bar").style.width = clamp(G.allyKills / KILL_GOAL * 100, 0, 100) + "%";
   $("enemy-score-bar").style.width = clamp(G.enemyKills / KILL_GOAL * 100, 0, 100) + "%";
-  $("lives").innerHTML = heartsHTML();
+  $("lives").textContent = G.playerDeaths + " 回";
   $("alive-line").innerHTML = "生存 <span class=\"blue\">" + G.allyAlive +
     "</span> - <span class=\"red\">" + G.enemyAlive + "</span>";
 }
@@ -2493,13 +2497,8 @@ function updateRespawnOverlay() {
   var who = G.spectateBot && G.spectateBot.alive
     ? "味方 " + G.spectateBot.name + " を観戦中" : "味方の復活を待っている…";
   var how = IS_TOUCH ? "「撃つ」ボタンで味方切替" : "クリック／Spaceで味方切替";
-  if (G.spectating) {
-    ov.innerHTML = "3回死んだので復活できない…" +
-      '<span class="sub">' + who + "　|　" + how + "　|　先に500討伐したチームの勝ち</span>";
-  } else {
-    ov.innerHTML = "倒れた！ 復活まで " + Math.max(0, Math.ceil(G.respawnT)) + " 秒" +
-      '<span class="sub">残り命 ' + livesLeft() + "　|　" + who + "　|　" + how + "</span>";
-  }
+  ov.innerHTML = "倒れた！ 復活まで " + Math.max(0, Math.ceil(G.respawnT)) + " 秒" +
+    '<span class="sub">死亡 ' + G.playerDeaths + " 回　|　" + who + "　|　" + how + "</span>";
 }
 /* bots always come back a few seconds after dying, near their team and
    inside the ring, so the battle keeps flowing toward 500 */
@@ -2682,15 +2681,9 @@ function killPlayer(attackerBot, weaponName) {
       weapon: weaponName || "" });
   AudioSys.death();
   pickSpectateTarget();
-  if (G.playerDeaths >= PLAYER_MAX_DEATHS) {
-    G.spectating = true;
-    G.respawnT = 0;
-    document.body.classList.add("spectating");
-    showBanner("3回死んだ…もう復活できない", "味方を観戦しよう ― 先に500討伐したチームの勝ち");
-  } else {
-    G.respawnT = PLAYER_RESPAWN_SEC;
-    showBanner("倒れた！", PLAYER_RESPAWN_SEC + "秒後に復活 ― 残り命 " + livesLeft());
-  }
+  G.spectating = false;
+  G.respawnT = PLAYER_RESPAWN_SEC;
+  showBanner("倒れた！", PLAYER_RESPAWN_SEC + "秒後に復活 ― 何回死んでも大丈夫");
   updateVitals();
   updateScoreHUD();
   updateRespawnOverlay();
@@ -2747,8 +2740,7 @@ function respawnPlayer() {
   if (viewGun) viewGun.visible = true;
   spawnParticles(x, player.pos.y + 1.2, z, 0x38bdf8, 26, 3, 4);
   AudioSys.pickup();
-  showBanner("復活！", "残り命 " + livesLeft() + " ― " +
-    (livesLeft() <= 1 ? "次に死んだら復活できない！" : "味方と一緒に500討伐を目指そう"));
+  showBanner("復活！", "味方と一緒に500討伐を目指そう");
   updateVitals();
   updateWeaponHUD();
   updateScoreHUD();
@@ -3780,6 +3772,11 @@ function addFeed(killer, victim, weapon, killerTeam, victimTeam) {
   var feed = $("killfeed");
   var div = document.createElement("div");
   div.className = "feed-item";
+  if (NET.on && (killer === NET.peerName || victim === NET.peerName ||
+                 killer === NET.name || victim === NET.name)) {
+    div.className = "feed-item player-feed";
+    killer = "★" + killer; victim = "★" + victim;
+  }
   div.innerHTML = '<span class="k"></span><span class="wp"></span><span class="v"></span>';
   if (killerTeam === "ally" || killerTeam === "enemy")
     div.children[0].className = killerTeam;
@@ -4016,6 +4013,22 @@ function drawMinimap() {
     mmCtx.fill();
     mmCtx.strokeStyle = "rgba(255,255,255,.85)"; mmCtx.lineWidth = 1.5; mmCtx.stroke();
   });
+  // human opponent: gold star on the minimap
+  if (NET.on && NET.remote && NET.remote.alive && NET.peerConnected) {
+    var rx = cx + NET.remote.pos.x * scale, ry = cy + NET.remote.pos.z * scale;
+    mmCtx.save();
+    mmCtx.translate(rx, ry);
+    mmCtx.beginPath();
+    for (var si = 0; si < 10; si++) {
+      var sa = -Math.PI / 2 + si * Math.PI / 5, sr = si % 2 ? 5 : 11;
+      if (si === 0) mmCtx.moveTo(Math.cos(sa) * sr, Math.sin(sa) * sr);
+      else mmCtx.lineTo(Math.cos(sa) * sr, Math.sin(sa) * sr);
+    }
+    mmCtx.closePath();
+    mmCtx.fillStyle = "#ffd23e"; mmCtx.fill();
+    mmCtx.strokeStyle = "#ffffff"; mmCtx.lineWidth = 2; mmCtx.stroke();
+    mmCtx.restore();
+  }
   // player arrow
   var px = cx + player.pos.x * scale, py = cy + player.pos.z * scale;
   var heading = -player.yaw;
@@ -4120,7 +4133,7 @@ function endMatch(won) {
   $("res-kills").textContent = G.kills;
   $("res-allies").textContent = G.allyKills + "/" + KILL_GOAL;
   $("res-enemies").textContent = G.enemyKills + "/" + KILL_GOAL;
-  $("res-deaths").textContent = G.playerDeaths + "/" + PLAYER_MAX_DEATHS;
+  $("res-deaths").textContent = G.playerDeaths + " 回";
   $("res-damage").textContent = G.damageDealt;
   var m = Math.floor(G.time / 60), s = Math.floor(G.time % 60);
   $("res-time").textContent = m + ":" + (s < 10 ? "0" : "") + s;
@@ -4156,8 +4169,7 @@ function pauseGame() {
   resetMouseLook();
   $("pause-score").innerHTML =
     '<span style="color:#6db3ff">味方討伐 ' + G.allyKills + '</span> / 500　vs　' +
-    '<span style="color:#ff5148">敵討伐 ' + G.enemyKills + '</span> / 500　|　残り命 ' + livesLeft() +
-    (G.spectating ? "（観戦中）" : "");
+    '<span style="color:#ff5148">敵討伐 ' + G.enemyKills + '</span> / 500　|　死亡 ' + G.playerDeaths + " 回";
   $("pause-screen").classList.remove("hidden");
   unlockPointer();
   updateCursorCross();
@@ -4977,14 +4989,38 @@ function netSetupRemote() {
   };
   var model = botModel(NET.oppTeam, 3, 2);
   model.gunHolder.add(botGunModel("r99"));
-  var label = makeLabelSprite(NET.remote.name,
-    NET.oppTeam === "ally" ? "#6db3ff" : "#ff8a80");
-  label.scale.set(3.4, 0.85, 1);
-  label.position.y = 3.15;
+  /* human opponent must be unmistakable vs bots: gold crown + big name,
+     gold ring, light pillar, gold cap/stripe, oversized marker */
+  var label = makeLabelSprite("\u2605 " + NET.remote.name + " \u2605", "#ffd23e");
+  label.scale.set(4.6, 1.15, 1);
+  label.position.y = 3.35;
   model.grp.add(label);
+  var crown = makeLabelSprite("\uD83D\uDC51", "#ffd23e");
+  crown.scale.set(1.5, 0.75, 1);
+  crown.position.y = 4.25;
+  model.grp.add(crown);
+  NET.remoteCrown = crown;
+  var goldRing = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.15, 32),
+    new THREE.MeshBasicMaterial({ color: 0xffd23e, transparent: true, opacity: 0.95,
+      side: THREE.DoubleSide, depthWrite: false }));
+  goldRing.rotation.x = -Math.PI / 2;
+  goldRing.position.y = 0.09;
+  model.grp.add(goldRing);
+  var pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.85, 7, 16, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xffd23e, transparent: true, opacity: 0.16,
+      side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+  pillar.position.y = 3.5;
+  model.grp.add(pillar);
+  NET.remotePillar = pillar;
+  model.grp.traverse(function (o) {
+    if (o.isMesh && o.material && o.material.color &&
+        o.position.y > 1.8) o.material = mat(0xffd23e);   /* gold cap */
+  });
+  if (model.marker) model.marker.scale.set(1.5, 1.5, 1);
   model.grp.position.copy(NET.remote.pos);
   dynamicGroup.add(model.grp);
   NET.remoteMesh = model.grp; NET.remoteLegs = model.legs; NET.remoteLabel = label;
+  NET.remoteLabelName = NET.remote.name;
 }
 function netOnState(p) {
   if (!p || p.uid === NET.uid) return;
@@ -4993,6 +5029,11 @@ function netOnState(p) {
   var r = NET.remote;
   if (!r) return;
   r.name = NET.peerName;
+  if (NET.remoteLabel && NET.remoteLabelName !== NET.peerName) {
+    NET.remoteLabelName = NET.peerName;
+    NET.remoteLabel.material =
+      makeLabelSprite("\u2605 " + NET.peerName + " \u2605", "#ffd23e").material;
+  }
   r.tx = p.x; r.ty = p.y; r.tz = p.z; r.tyaw = p.yaw;
   r.pitch = p.pitch; r.hp = p.hp; r.shield = p.shield;
   r.dead = !!p.dead; r.alive = !p.dead; r.landed = !!p.landed;
@@ -5228,12 +5269,24 @@ function netTick(dt) {
     if (NET.remoteLegs) NET.remoteLegs.rotation.x = Math.sin(r.walkPhase) * 0.5;
     NET.remoteMesh.visible = NET.peerConnected &&
       dist2d(r.pos.x, r.pos.z, player.pos.x, player.pos.z) < 260;
+    if (NET.remoteCrown) NET.remoteCrown.position.y = 4.25 + Math.sin(performance.now() / 280) * 0.14;
+    if (NET.remotePillar) NET.remotePillar.material.opacity =
+      0.12 + Math.abs(Math.sin(performance.now() / 420)) * 0.12;
   }
 }
 /* ---- lobby / start-screen wiring ---- */
 function netInitUI() {
   var nameInput = $("online-name");
   if (netSavedName()) nameInput.value = netSavedName();
+  nameInput.addEventListener("input", function () {
+    var v = nameInput.value.trim().slice(0, 12);
+    NET.name = v;
+    try { localStorage.setItem("apex-online-name", v); } catch (e) {}
+  });
+  nameInput.addEventListener("change", function () {
+    if (nameInput.value.trim())
+      netStatus("\u540d\u524d\u3092\u300c" + nameInput.value.trim() + "\u300d\u306b\u8a2d\u5b9a\u3057\u305f\u3088\uff08\u6b21\u56de\u3082\u6b8b\u308b\u3088\uff09");
+  });
   $("online-ver").textContent = NET_VERSION + "（部屋コードで2人対戦）";
   $("online-create-btn").addEventListener("click", function () {
     var code = String(Math.floor(100000 + Math.random() * 900000));
