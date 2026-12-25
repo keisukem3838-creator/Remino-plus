@@ -669,7 +669,7 @@
     <div><span class="blue">味方</span>と<span class="red">敵</span>、先に<b>500人討伐</b>したチームが勝利</div>
     <div>ボットもあなたも、倒されても数秒で復活。<b>何回死んでも復活できる</b>よ</div>
     <div>リングで倒れても死亡に数え、相手チームの討伐になる</div>
-    <div>登れる<b>タワー</b>（頂上にルート）、入口2か所の<b>地下通路</b>、丘のスロープあり。ミニマップの<b style="color:#f59e0b">橙＝タワー</b>、<b style="color:#c084fc">紫＝地下入口</b></div>
+    <div>ビルには<b>入れる</b>よ。階段で屋上まで行けて、室内にルートあり。紫の<b>地下直結ビル</b>は地下室から<b>地下通路</b>につながってる。登れる<b>タワー</b>と丘のスロープもあり。ミニマップの<b style="color:#f59e0b">橙＝タワー</b>、<b style="color:#c084fc">紫＝地下</b></div>
   </div>
   <div id="coin-bar">
     <span class="coin-balance">🪙 コイン <span class="num" id="start-coins">0</span> 枚</span>
@@ -1136,19 +1136,19 @@ loadSave();
 var canvas = $("game-canvas");
 var gameContainer = $("game-container");
 var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_TOUCH ? 1.6 : 1.9));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_TOUCH ? 1.5 : 1.75));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 var scene = new THREE.Scene();
-scene.background = new THREE.Color(0x87b5d9);
-scene.fog = new THREE.Fog(0x9fc3e0, 120, 520);
+scene.background = new THREE.Color(0x8fc3e8);
+scene.fog = new THREE.Fog(0xa8cbe4, 150, 620);
 var camera = new THREE.PerspectiveCamera(78, window.innerWidth / window.innerHeight, 0.08, 900);
 scene.add(camera);
 
-var hemi = new THREE.HemisphereLight(0xcfe6ff, 0x5c6b4a, 0.58);
+var hemi = new THREE.HemisphereLight(0xd8ecff, 0x66754f, 0.74);
 scene.add(hemi);
-var sun = new THREE.DirectionalLight(0xfff2d8, 0.92);
+var sun = new THREE.DirectionalLight(0xfff2d8, 1.02);
 sun.castShadow = true;
 sun.shadow.mapSize.set(IS_TOUCH ? 1024 : 2048, IS_TOUCH ? 1024 : 2048);
 sun.shadow.camera.left = -85; sun.shadow.camera.right = 85;
@@ -1166,6 +1166,36 @@ window.addEventListener("resize", function () {
 /* ================= world ================= */
 var MAP_R = 238;               // island radius
 var colliders = [];            // {minX,maxX,minZ,maxZ,top}
+var colliderGrid = {}, _colSeen = [], _colStamp = 0;
+function buildColliderGrid() {
+  colliderGrid = {}; _colSeen = new Array(colliders.length).fill(0); _colStamp = 0;
+  colliders.forEach(function (c, i) {
+    var gx0 = Math.floor(c.minX / 16), gx1 = Math.floor(c.maxX / 16);
+    var gz0 = Math.floor(c.minZ / 16), gz1 = Math.floor(c.maxZ / 16);
+    for (var gx = gx0; gx <= gx1; gx++)
+      for (var gz = gz0; gz <= gz1; gz++) {
+        var k = gx + "," + gz;
+        (colliderGrid[k] || (colliderGrid[k] = [])).push(i);
+      }
+  });
+}
+function eachColliderNear(minX, maxX, minZ, maxZ, fn) {
+  _colStamp++;
+  var gx0 = Math.floor(minX / 16), gx1 = Math.floor(maxX / 16);
+  var gz0 = Math.floor(minZ / 16), gz1 = Math.floor(maxZ / 16);
+  for (var gx = gx0; gx <= gx1; gx++)
+    for (var gz = gz0; gz <= gz1; gz++) {
+      var list = colliderGrid[gx + "," + gz];
+      if (!list) continue;
+      for (var i = 0; i < list.length; i++) {
+        var idx = list[i];
+        if (_colSeen[idx] === _colStamp) continue;
+        _colSeen[idx] = _colStamp;
+        if (fn(colliders[idx]) === true) return true;
+      }
+    }
+  return false;
+}
 var worldGroup = null;
 var lootItems = [];            // {type, ... , mesh, x,z}
 var dynamicGroup = null;       // bots/loot rebuilt each match
@@ -1175,17 +1205,52 @@ function mat(color, rough) {
   if (!_matCache[color]) _matCache[color] = new THREE.MeshLambertMaterial({ color: color });
   return _matCache[color];
 }
+/* static boxes are merged by colour at the end of buildWorld so the
+   many building parts stay a handful of draw calls */
+var _mergeBuckets = {};
+function queueMergedGeo(geo, color, matrix, noShadow) {
+  var key = color + (noShadow ? "|0" : "|1");
+  var b = _mergeBuckets[key] ||
+    (_mergeBuckets[key] = { color: color, shadow: !noShadow, pos: [], nor: [], uv: [], idx: [], base: 0 });
+  geo.applyMatrix4(matrix);
+  var pa = geo.attributes.position, na = geo.attributes.normal, ua = geo.attributes.uv;
+  for (var i = 0; i < pa.count; i++) {
+    b.pos.push(pa.getX(i), pa.getY(i), pa.getZ(i));
+    b.nor.push(na.getX(i), na.getY(i), na.getZ(i));
+    b.uv.push(ua ? ua.getX(i) : 0, ua ? ua.getY(i) : 0);
+  }
+  var ia = geo.index.array;
+  for (var j = 0; j < ia.length; j++) b.idx.push(ia[j] + b.base);
+  b.base += pa.count;
+}
+function flushMergedBoxes() {
+  Object.keys(_mergeBuckets).forEach(function (key) {
+    var b = _mergeBuckets[key];
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(b.pos, 3));
+    geo.setAttribute("normal", new THREE.Float32BufferAttribute(b.nor, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(b.uv, 2));
+    geo.setIndex(b.idx);
+    var mesh = new THREE.Mesh(geo, mat(b.color));
+    mesh.castShadow = b.shadow; mesh.receiveShadow = true;
+    worldGroup.add(mesh);
+  });
+  _mergeBuckets = {};
+}
+var _dummyMesh = null;
 function addBox(group, w, h, d, x, y, z, color, collide, rotY, opts) {
-  var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color));
-  m.position.set(x, y, z);
-  if (rotY) m.rotation.y = rotY;
-  m.castShadow = !(opts && opts.noShadow); m.receiveShadow = true;
-  group.add(m);
+  var mtx = new THREE.Matrix4().compose(
+    new THREE.Vector3(x, y, z),
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(
+      (opts && opts.rotX) || 0, rotY || 0, (opts && opts.rotZ) || 0)),
+    new THREE.Vector3(1, 1, 1));
+  queueMergedGeo(new THREE.BoxGeometry(w, h, d), color, mtx, !!(opts && opts.noShadow));
   if (collide && !rotY) {
     colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2,
-      top: y + h / 2, bottom: y - h / 2, los: !!(opts && opts.los) });
+      top: y + h / 2, bottom: y - h / 2, los: !!(opts && opts.los), slab: !!(opts && opts.slab) });
   }
-  return m;
+  if (!_dummyMesh) _dummyMesh = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.01, 0.01), mat(0x000000));
+  return _dummyMesh;
 }
 
 var POIS = [
@@ -1269,10 +1334,13 @@ function rampHeightAt(r, x, z) {
 function underRampAt(x, z) {
   for (var i = 0; i < RAMPS.length; i++)
     if (RAMPS[i].under && inRect(x, z, RAMPS[i], 0)) return RAMPS[i];
+  for (var j = 0; j < dynRamps.length; j++)
+    if (dynRamps[j].under && inRect(x, z, dynRamps[j], 0)) return dynRamps[j];
   return null;
 }
 function inUnderground(x, z) {
-  return inRect(x, z, UNDER, 0) || inRect(x, z, UNDER.west, 0) || inRect(x, z, UNDER.east, 0);
+  return inRect(x, z, UNDER, 0) || inRect(x, z, UNDER.west, 0) ||
+    inRect(x, z, UNDER.east, 0) || inBasementRect(x, z);
 }
 /* tower + underground footprints (bots/spawns/loot keep out of these) */
 function structureZone(x, z, pad) {
@@ -1282,6 +1350,9 @@ function structureZone(x, z, pad) {
 }
 function reservedZone(x, z, pad) {
   if (structureZone(x, z, pad)) return true;
+  if (insideBuilding(x, z, pad)) return true;
+  if (x >= -74 - (pad || 0) && x <= -48 + (pad || 0) &&
+      z >= 22 - (pad || 0) && z <= 102 + (pad || 0)) return true; /* connected buildings + corridors */
   for (var i = 0; i < HILLS.length; i++)
     if (dist2d(x, z, HILLS[i].x, HILLS[i].z) < HILLS[i].r + (pad || 0)) return true;
   return false;
@@ -1294,17 +1365,18 @@ function addInclinedBox(x1, z1, h1, x2, z2, h2, width, thick, color, noShadow) {
   var len = Math.sqrt(horiz * horiz + rise * rise);
   var ux = dx / horiz, uz = dz / horiz;
   var nx = -ux * rise / len, nz = -uz * rise / len, ny = horiz / len;
-  var grp = new THREE.Group();
-  grp.position.set((x1 + x2) / 2 - nx * thick / 2,
-                   (h1 + h2) / 2 - ny * thick / 2,
-                   (z1 + z2) / 2 - nz * thick / 2);
-  grp.rotation.y = Math.atan2(dx, dz);
-  var mesh = new THREE.Mesh(new THREE.BoxGeometry(width, thick, len), mat(color));
-  mesh.rotation.x = -Math.atan2(rise, horiz);
-  mesh.castShadow = !noShadow; mesh.receiveShadow = true;
-  grp.add(mesh);
-  worldGroup.add(grp);
-  return grp;
+  var mtx = new THREE.Matrix4().compose(
+      new THREE.Vector3((x1 + x2) / 2 - nx * thick / 2,
+                        (h1 + h2) / 2 - ny * thick / 2,
+                        (z1 + z2) / 2 - nz * thick / 2),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.atan2(dx, dz), 0)),
+      new THREE.Vector3(1, 1, 1))
+    .multiply(new THREE.Matrix4().compose(
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.atan2(rise, horiz), 0, 0)),
+      new THREE.Vector3(1, 1, 1)));
+  queueMergedGeo(new THREE.BoxGeometry(width, thick, len), color, mtx, !!noShadow);
+  return null;
 }
 function addSign(text, colorCss, x, y, z, scale) {
   var sp = makeLabelSprite(text, colorCss);
@@ -1446,10 +1518,16 @@ function buildUnderground() {
   var wallCol = 0x8a94a3, darkCol = 0x5b6770;
   var noSh = { noShadow: true, los: true };
   /* tunnel floor / ceiling / side walls / end walls (bright, lit) */
-  addBox(worldGroup, 54, 0.6, 12, -61, UNDER.floor - 0.3, 62, 0x6b7280, false, 0, { noShadow: true });
+  addBox(worldGroup, 54, 0.6, 12, -61, UNDER.floor - 0.3, 62, 0x6b7280, true, 0, { noShadow: true, los: true });
   addBox(worldGroup, 54, 0.6, 13.4, -61, -0.38, 62, darkCol, true, 0, noSh);
-  addBox(worldGroup, 54, 6.8, 0.7, -61, -3.4, 55.65, wallCol, true, 0, noSh);
-  addBox(worldGroup, 54, 6.8, 0.7, -61, -3.4, 68.35, wallCol, true, 0, noSh);
+  /* side walls with mouths where the building basements join (x -63..-59) */
+  [55.65, 68.35].forEach(function (wz) {
+    addBox(worldGroup, 25, 6.8, 0.7, -75.5, -3.4, wz, wallCol, true, 0, noSh);
+    addBox(worldGroup, 25, 6.8, 0.7, -46.5, -3.4, wz, wallCol, true, 0, noSh);
+    addBox(worldGroup, 4, 1.9, 0.7, -61, -1.05, wz, wallCol, true, 0, noSh);
+  });
+  addSign("ビルへ", "#d8b4fe", -61, -3.2, 57.2, 5);
+  addSign("ビルへ", "#d8b4fe", -61, -3.2, 66.8, 5);
   [-88.35, -33.65].forEach(function (ex) {
     addBox(worldGroup, 0.7, 6.8, 2, ex, -3.4, 57, wallCol, true, 0, noSh);
     addBox(worldGroup, 0.7, 6.8, 2, ex, -3.4, 67, wallCol, true, 0, noSh);
@@ -1508,10 +1586,426 @@ function buildUnderground() {
   });
 }
 
+
+/* ===== enterable buildings, stairs, basements linked to the tunnel =====
+   Every POI building is a real building: door opening, windows, floors
+   joined by switchback stairs, roof access, furniture and loot inside.
+   Two fixed buildings (north/south of the tunnel) have basements whose
+   corridors join the underground passage, so you can go
+   building -> basement -> tunnel -> other building.
+   Physics reuses colliders (walls/slabs) + dynRamps (stairs). */
+var BUILDINGS = [];        // {minX,maxX,minZ,maxZ} footprints
+var dynRamps = [];         // stair ramps, rebuilt with the world
+var BUILDING_LOOT = [];    // {x,z,y} indoor loot spots
+var CONNECTED = [
+  { x: -61, z: 88, corridorSide: "N", doorSide: "S" },   /* south of tunnel */
+  { x: -61, z: 36, corridorSide: "S", doorSide: "N" }    /* north of tunnel */
+];
+var BASEMENT_RECTS = [
+  { minX: -69, maxX: -53, minZ: 80, maxZ: 96 },          /* south basement */
+  { minX: -69, maxX: -53, minZ: 28, maxZ: 44 },          /* north basement */
+  { minX: -63, maxX: -59, minZ: 68, maxZ: 80 },          /* south corridor */
+  { minX: -63, maxX: -59, minZ: 44, maxZ: 56 }           /* north corridor */
+];
+function insideBuilding(x, z, pad) {
+  pad = pad || 0;
+  for (var i = 0; i < BUILDINGS.length; i++)
+    if (inRect(x, z, BUILDINGS[i], pad)) return true;
+  return false;
+}
+function inBasementRect(x, z) {
+  for (var i = 0; i < BASEMENT_RECTS.length; i++)
+    if (inRect(x, z, BASEMENT_RECTS[i], 0)) return true;
+  return false;
+}
+var _texCache = {};
+function canvasTexture(key, size, draw, rx, ry) {
+  if (_texCache[key]) return _texCache[key];
+  var cv = document.createElement("canvas"); cv.width = cv.height = size;
+  draw(cv.getContext("2d"), size);
+  var tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(rx || 1, ry || 1);
+  tex.anisotropy = 4;
+  _texCache[key] = tex;
+  return tex;
+}
+function noiseTexture(key, base, flecks, rx, ry) {
+  return canvasTexture(key, 256, function (g, s) {
+    g.fillStyle = base; g.fillRect(0, 0, s, s);
+    for (var i = 0; i < 2600; i++) {
+      g.fillStyle = flecks[i % flecks.length];
+      g.globalAlpha = 0.16 + (i % 7) * 0.05;
+      g.fillRect((i * 73) % s, (i * 149) % s, 2 + (i % 5), 2 + (i % 3));
+    }
+    g.globalAlpha = 1;
+  }, rx, ry);
+}
+function windowTexture() {
+  return canvasTexture("window", 128, function (g, s) {
+    g.fillStyle = "#e8e2d4"; g.fillRect(0, 0, s, s);
+    var grad = g.createLinearGradient(0, 0, s, s);
+    grad.addColorStop(0, "#7fb2cc"); grad.addColorStop(0.5, "#33566e");
+    grad.addColorStop(1, "#1d3448");
+    g.fillStyle = grad; g.fillRect(10, 10, s - 20, s - 20);
+    g.fillStyle = "rgba(255,255,255,.35)";
+    g.beginPath(); g.moveTo(18, s - 18); g.lineTo(62, 14); g.lineTo(86, 14);
+    g.lineTo(42, s - 18); g.closePath(); g.fill();
+    g.fillStyle = "#e8e2d4";
+    g.fillRect(s / 2 - 4, 10, 8, s - 20);
+    g.fillRect(10, s / 2 - 4, s - 20, 8);
+  }, 1, 1);
+}
+var _winMat = null, _winLitMat = null;
+var WINDOW_XFORMS = [];
+function flushWindows() {
+  var wm = windowMats();
+  [false, true].forEach(function (lit) {
+    var list = WINDOW_XFORMS.filter(function (t) { return t.lit === lit; });
+    if (!list.length) return;
+    var inst = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(1.35, 1.65), lit ? wm[1] : wm[0], list.length);
+    list.forEach(function (t, i) {
+      inst.setMatrixAt(i, new THREE.Matrix4().compose(
+        new THREE.Vector3(t.x, t.y, t.z),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, t.rotY, 0)),
+        new THREE.Vector3(1, 1, 1)));
+    });
+    inst.instanceMatrix.needsUpdate = true;
+    worldGroup.add(inst);
+  });
+  WINDOW_XFORMS = [];
+}
+function windowMats() {
+  if (!_winMat) {
+    _winMat = new THREE.MeshLambertMaterial({ map: windowTexture() });
+    _winLitMat = new THREE.MeshBasicMaterial({ color: 0xffd98a });
+  }
+  return [_winMat, _winLitMat];
+}
+/* one wall run along a building side, with an optional opening
+   (door / corridor mouth). gapAt = offset along the run from its start. */
+function wallRun(bx, bz, w, d, side, y0, y1, col, gapAt, gapW, gapTop) {
+  var t = 0.45, h = y1 - y0, cy = (y0 + y1) / 2;
+  var len = (side === "S" || side === "N") ? w : d;
+  var segs = [];
+  if (gapAt == null) segs.push([0, len, y0, y1]);
+  else {
+    if (gapAt > 0.1) segs.push([0, gapAt, y0, y1]);
+    if (gapAt + gapW < len - 0.1) segs.push([gapAt + gapW, len, y0, y1]);
+    if (gapTop < y1 - 0.05) segs.push([gapAt, gapAt + gapW, gapTop, y1]);
+  }
+  segs.forEach(function (sg) {
+    var sl = sg[1] - sg[0], sh = sg[3] - sg[2], scy = (sg[2] + sg[3]) / 2;
+    var mid = (sg[0] + sg[1]) / 2;
+    if (side === "S") addBox(worldGroup, sl, sh, t, bx - w / 2 + mid, scy, bz + d / 2, col, true, 0, { los: true });
+    else if (side === "N") addBox(worldGroup, sl, sh, t, bx - w / 2 + mid, scy, bz - d / 2, col, true, 0, { los: true });
+    else if (side === "E") addBox(worldGroup, t, sh, sl, bx + w / 2, scy, bz - d / 2 + mid, col, true, 0, { los: true });
+    else addBox(worldGroup, t, sh, sl, bx - w / 2, scy, bz - d / 2 + mid, col, true, 0, { los: true });
+  });
+}
+/* floor slab at height y with stairwell holes on the E/W strips.
+   holes: {E:[z0,z1]|null, W:[z0,z1]|null} in world z. */
+function floorSlab(bx, bz, w, d, y, col, holes) {
+  var strip = 2.6, thick = 0.35;
+  function piece(minX, maxX, minZ, maxZ) {
+    if (maxX - minX < 0.15 || maxZ - minZ < 0.15) return;
+    addBox(worldGroup, maxX - minX, thick, maxZ - minZ,
+      (minX + maxX) / 2, y - thick / 2, (minZ + maxZ) / 2, col, true, 0, { los: true, slab: true });
+  }
+  piece(bx - w / 2 + strip, bx + w / 2 - strip, bz - d / 2, bz + d / 2);
+  [["E", bx + w / 2 - strip, bx + w / 2], ["W", bx - w / 2, bx - w / 2 + strip]]
+  .forEach(function (sd) {
+    var hole = holes && holes[sd[0]];
+    if (!hole) { piece(sd[1], sd[2], bz - d / 2, bz + d / 2); return; }
+    piece(sd[1], sd[2], bz - d / 2, hole[0]);
+    piece(sd[1], sd[2], hole[1], bz + d / 2);
+  });
+}
+/* straight stair flight inside a building. side E rises toward -z,
+   side W rises toward +z, so flights switch back floor by floor. */
+function buildStair(bx, bz, w, d, level, side, col) {
+  var FH = 3.2, z0 = bz - d / 2 + 2.0, z1 = bz + d / 2 - 2.0;
+  var x0 = side === "E" ? bx + w / 2 - 2.6 : bx - w / 2 + 0.45;
+  var x1 = side === "E" ? bx + w / 2 - 0.45 : bx - w / 2 + 2.6;
+  var yLo = level * FH, yHi = (level + 1) * FH;
+  var ramp = { minX: x0, maxX: x1, minZ: z0, maxZ: z1, axis: "z",
+    h0: side === "E" ? yHi : yLo, h1: side === "E" ? yLo : yHi };
+  dynRamps.push(ramp);
+  var steps = 15, run = z1 - z0;
+  for (var i = 0; i < steps; i++) {
+    var t0 = i / steps, t1 = (i + 1) / steps;
+    var sz = lerp(z0, z1, (t0 + t1) / 2);
+    var sy = rampHeightAt(ramp, (x0 + x1) / 2, sz);
+    addBox(worldGroup, x1 - x0, 0.18, run / steps + 0.06,
+      (x0 + x1) / 2, sy - 0.09, sz, col, false, 0, { noShadow: true });
+  }
+  /* stringer + handrail on the open (inner) edge */
+  var railX = side === "E" ? x0 + 0.12 : x1 - 0.12;
+  addInclinedBox(railX, z0, ramp.h0 + 0.95, railX, z1, ramp.h1 + 0.95, 0.09, 0.09, 0x4a4238, true);
+  addInclinedBox((x0 + x1) / 2, z0, ramp.h0 - 0.28, (x0 + x1) / 2, z1, ramp.h1 - 0.28,
+    x1 - x0, 0.22, 0x8a7a63, true);
+  [0.08, 0.38, 0.68, 0.95].forEach(function (tt) {
+    var pz = lerp(z0, z1, tt);
+    var py = rampHeightAt(ramp, railX, pz);
+    addBox(worldGroup, 0.07, 0.95, 0.07, railX, py + 0.47, pz, 0x4a4238, false, 0, { noShadow: true });
+  });
+  return ramp;
+}
+function buildFurniture(bx, bz, w, d, y) {
+  var kinds = ["table", "sofa", "shelf", "crates", "desk"];
+  var n = 2 + Math.floor(Math.random() * 2);
+  for (var i = 0; i < n; i++) {
+    var fx = bx + rand(-w / 2 + 3.6, w / 2 - 3.6);
+    var fz = bz + rand(-d / 2 + 1.8, d / 2 - 1.8);
+    if (Math.abs(fz - bz) < 1.6) fz += fz >= bz ? 1.8 : -1.8;  /* keep partition doorway clear */
+    var kind = kinds[Math.floor(Math.random() * kinds.length)];
+    if (kind === "table" || kind === "desk") {
+      addBox(worldGroup, 2.2, 0.12, 1.1, fx, y + 0.78, fz, 0x8a6a48, true, 0, { noShadow: true });
+      [[-1, -0.45], [1, -0.45], [-1, 0.45], [1, 0.45]].forEach(function (o) {
+        addBox(worldGroup, 0.09, 0.78, 0.09, fx + o[0], y + 0.39, fz + o[1], 0x5d4630, false, 0, { noShadow: true });
+      });
+      addBox(worldGroup, 0.5, 0.5, 0.5, fx - 1.5, y + 0.25, fz, 0x6b7c8c, true, 0, { noShadow: true });
+      addBox(worldGroup, 0.5, 0.5, 0.5, fx + 1.5, y + 0.25, fz, 0x6b7c8c, true, 0, { noShadow: true });
+    } else if (kind === "sofa") {
+      var sc = choice([0x5b7a99, 0x8c5b5b, 0x5f7a5e, 0x7a6a99]);
+      addBox(worldGroup, 2.4, 0.55, 1.0, fx, y + 0.35, fz, sc, true, 0, { noShadow: true });
+      addBox(worldGroup, 2.4, 0.75, 0.28, fx, y + 0.85, fz - 0.42, sc, true, 0, { noShadow: true });
+      addBox(worldGroup, 0.3, 0.7, 1.0, fx - 1.25, y + 0.55, fz, sc, true, 0, { noShadow: true });
+      addBox(worldGroup, 0.3, 0.7, 1.0, fx + 1.25, y + 0.55, fz, sc, true, 0, { noShadow: true });
+    } else if (kind === "shelf") {
+      addBox(worldGroup, 2.0, 2.1, 0.45, fx, y + 1.05, fz, 0x6e5638, true, 0, { noShadow: true });
+      for (var b = 0; b < 8; b++)
+        addBox(worldGroup, 0.16, 0.42, 0.3, fx - 0.8 + b * 0.23, y + 0.75 + (b % 3) * 0.55,
+          fz + 0.28, choice([0xb84a4a, 0x4a7ab8, 0x4ab86e, 0xd9a441, 0x8a5fb8]), false, 0, { noShadow: true });
+    } else {
+      addBox(worldGroup, 1.4, 1.4, 1.4, fx, y + 0.7, fz, 0x9c6b3f, true, 0, { noShadow: true });
+      if (Math.random() < 0.6)
+        addBox(worldGroup, 1.1, 1.1, 1.1, fx + 0.2, y + 1.95, fz - 0.1, 0x8a5c33, true, 0, { noShadow: true });
+    }
+  }
+  /* rug + plant */
+  var rug = new THREE.Mesh(new THREE.PlaneGeometry(rand(3, 4.5), rand(2.2, 3.4)),
+    mat(choice([0x7a4a4a, 0x4a5f7a, 0x5e6e4a])));
+  rug.rotation.x = -Math.PI / 2;
+  rug.position.set(bx + rand(-2, 2), y + 0.03, bz + rand(-d / 4, d / 4));
+  rug.receiveShadow = true;
+  worldGroup.add(rug);
+}
+function buildBuilding(bx, bz, w, d, floors, col, opts) {
+  opts = opts || {};
+  var FH = 3.2, totalH = floors * FH;
+  var doorSide = opts.doorSide || "S";
+  BUILDINGS.push({ minX: bx - w / 2, maxX: bx + w / 2, minZ: bz - d / 2, maxZ: bz + d / 2 });
+  var trimCol = 0xe8e2d4, roofCol = opts.roofCol || choice(ROOF_COLORS);
+  /* walls with a real door opening on the door side */
+  ["S", "N", "E", "W"].forEach(function (side) {
+    var len = (side === "S" || side === "N") ? w : d;
+    if (side === doorSide)
+      wallRun(bx, bz, w, d, side, 0, totalH, col, len / 2 - 1.1, 2.2, 2.6);
+    else wallRun(bx, bz, w, d, side, 0, totalH, col, null, 0, 0);
+  });
+  /* plinth + floor bands + corner trim */
+  addBox(worldGroup, w + 0.5, 0.55, d + 0.5, bx, 0.27, bz, 0x6f6a60, false);
+  for (var f = 1; f < floors; f++) {
+    var by = f * FH;
+    addBox(worldGroup, w + 0.24, 0.28, 0.24, bx, by, bz + d / 2 + 0.1, trimCol, false);
+    addBox(worldGroup, w + 0.24, 0.28, 0.24, bx, by, bz - d / 2 - 0.1, trimCol, false);
+    addBox(worldGroup, 0.24, 0.28, d + 0.24, bx + w / 2 + 0.1, by, bz, trimCol, false);
+    addBox(worldGroup, 0.24, 0.28, d + 0.24, bx - w / 2 - 0.1, by, bz, trimCol, false);
+  }
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) {
+    addBox(worldGroup, 0.5, totalH, 0.5, bx + c[0] * (w / 2 - 0.05), totalH / 2,
+      bz + c[1] * (d / 2 - 0.05), trimCol, false);
+  });
+  /* windows on every face/floor (framed glass, a few lit; instanced) */
+  for (var fl = 0; fl < floors; fl++) {
+    var wy = fl * FH + 1.95;
+    ["S", "N", "E", "W"].forEach(function (side) {
+      var len = (side === "S" || side === "N") ? w : d;
+      var cols = Math.max(2, Math.floor(len / 3.6));
+      for (var ci = 0; ci < cols; ci++) {
+        var off = -len / 2 + (ci + 0.5) * (len / cols);
+        if (fl === 0 && side === doorSide && Math.abs(off) < 1.9) continue;
+        if (Math.random() < 0.12) continue;
+        var lit = Math.random() < 0.18;
+        if (side === "S") WINDOW_XFORMS.push({ x: bx + off, y: wy, z: bz + d / 2 + 0.24, rotY: 0, lit: lit });
+        else if (side === "N") WINDOW_XFORMS.push({ x: bx + off, y: wy, z: bz - d / 2 - 0.24, rotY: Math.PI, lit: lit });
+        else if (side === "E") WINDOW_XFORMS.push({ x: bx + w / 2 + 0.24, y: wy, z: bz + off, rotY: Math.PI / 2, lit: lit });
+        else WINDOW_XFORMS.push({ x: bx - w / 2 - 0.24, y: wy, z: bz + off, rotY: -Math.PI / 2, lit: lit });
+      }
+    });
+  }
+  /* door: frame, open panel, step, awning, sign */
+  var doorPos = {
+    S: [bx, bz + d / 2, 0], N: [bx, bz - d / 2, Math.PI],
+    E: [bx + w / 2, bz, Math.PI / 2], W: [bx - w / 2, bz, -Math.PI / 2]
+  }[doorSide];
+  var outX = Math.sin(doorPos[2]), outZ = Math.cos(doorPos[2]);
+  addBox(worldGroup, 1.05, 2.55, 0.08,
+    doorPos[0] - outZ * 0.55 - outX * 0.35, 1.28, doorPos[1] + outX * 0.55 - outZ * 0.35,
+    0x5d4630, false, doorPos[2] + 0.9);
+  addBox(worldGroup, 2.6, 0.18, 1.1, doorPos[0] + outX * 0.7, 0.09, doorPos[1] + outZ * 0.7,
+    0x9aa0a3, false, doorPos[2]);
+  addBox(worldGroup, 3.0, 0.1, 1.3, doorPos[0] + outX * 0.75, 2.95,
+    doorPos[1] + outZ * 0.75, choice([0x8a3324, 0x2f5d6b, 0x6b7c3f]), false, doorPos[2],
+    { rotX: 0.28 * Math.cos(doorPos[2]), rotZ: -0.28 * Math.sin(doorPos[2]) });
+  /* ground floor slab (with basement stair hole) or foundation floor */
+  if (opts.basement) {
+    var bz0 = bz - d / 2 + 2.0, bz1 = bz + d / 2 - 2.0;
+    floorSlab(bx, bz, w, d, 0, 0xb0a58e, { W: [bz0 + 1.2, bz1 + 0.6] });
+    /* basement walls + corridor mouth + floor */
+    ["S", "N", "E", "W"].forEach(function (side) {
+      var len = (side === "S" || side === "N") ? w : d;
+      if (side === opts.corridorSide)
+        wallRun(bx, bz, w, d, side, -6, 0, 0x8a94a3, len / 2 - 2, 4, -1.8);
+      else wallRun(bx, bz, w, d, side, -6, 0, 0x8a94a3, null, 0, 0);
+    });
+    addBox(worldGroup, w, 0.6, d, bx, -6.3, bz, 0x6b7280, true, 0, { noShadow: true, los: true });
+    /* basement stair down the west wall */
+    var bramp = { minX: bx - w / 2 + 0.45, maxX: bx - w / 2 + 2.6,
+      minZ: bz0, maxZ: bz1, axis: "z", h0: 0, h1: -6, under: true };
+    dynRamps.push(bramp);
+    for (var bs = 0; bs < 18; bs++) {
+      var bt = (bs + 0.5) / 18, bsz = lerp(bz0, bz1, bt);
+      addBox(worldGroup, 2.15, 0.18, (bz1 - bz0) / 18 + 0.06,
+        bx - w / 2 + 1.52, rampHeightAt(bramp, bx, bsz) - 0.09, bsz,
+        0x7d8794, false, 0, { noShadow: true });
+    }
+    addInclinedBox(bx - w / 2 + 2.48, bz0, 0.95, bx - w / 2 + 2.48, bz1, -5.05,
+      0.09, 0.09, 0xf59e0b, true);
+    /* basement dressing: crates, pipes, light strips, guide line */
+    addBox(worldGroup, 1.8, 1.8, 1.8, bx + w / 2 - 2.2, -5.1, bz - d / 2 + 2.2, 0x9c6b3f, true, 0, { noShadow: true });
+    addBox(worldGroup, 1.8, 1.8, 1.8, bx + w / 2 - 2.2, -5.1, bz + d / 2 - 2.2, 0x707a66, true, 0, { noShadow: true });
+    addBox(worldGroup, 1.4, 1.4, 1.4, bx + 2.5, -5.3, bz + 3, 0x8a5c33, true, 0, { noShadow: true });
+    var pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, w - 2, 8), mat(0x707a86));
+    pipe.rotation.z = Math.PI / 2;
+    pipe.position.set(bx, -1.1, bz - d / 2 + 0.7);
+    worldGroup.add(pipe);
+    [-3, 3].forEach(function (off) {
+      var strip = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.14, 0.9),
+        new THREE.MeshBasicMaterial({ color: 0xfff3c4 }));
+      strip.position.set(bx + off, -0.55, bz);
+      worldGroup.add(strip);
+    });
+    var bLight = new THREE.PointLight(0xffe6b0, 0.9, 26);
+    bLight.position.set(bx, -2.2, bz);
+    worldGroup.add(bLight);
+    addSign("地下通路へ", "#d8b4fe", bx, -2.6, bz + (opts.corridorSide === "N" ? -d / 2 + 2.2 : d / 2 - 2.2), 5);
+    BUILDING_LOOT.push({ x: bx + 3.5, z: bz - 3, y: -6, good: true });
+    BUILDING_LOOT.push({ x: bx - 1, z: bz + d / 2 - 2.4, y: -6 });
+  } else {
+    var fl0 = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.6, d - 0.6),
+      new THREE.MeshLambertMaterial({ map: noiseTexture("floorwood", "#9a7c58",
+        ["#8a6c48", "#aa8a64", "#7d6242"], 4, 4) }));
+    fl0.rotation.x = -Math.PI / 2;
+    fl0.position.set(bx, 0.04, bz);
+    fl0.receiveShadow = true;
+    worldGroup.add(fl0);
+  }
+  /* stairs + slabs + interiors, floor by floor up to the roof */
+  var z0 = bz - d / 2 + 2.0, z1 = bz + d / 2 - 2.0, run = z1 - z0;
+  for (var lv = 0; lv < floors; lv++) {
+    buildStair(bx, bz, w, d, lv, lv % 2 === 0 ? "E" : "W", 0xb8a888);
+    var holes = {};
+    var arrSide = lv % 2 === 0 ? "E" : "W";
+    holes[arrSide] = arrSide === "E" ? [z0 - 0.4, z0 + run * 0.7]
+                                     : [z1 - run * 0.7, z1 + 0.4];
+    floorSlab(bx, bz, w, d, (lv + 1) * FH,
+      lv === floors - 1 ? roofCol : 0xb8ab90, holes);
+    /* interior of this floor */
+    var fy = lv * FH;
+    [-w / 4, w / 4].forEach(function (off) {
+      var strip2 = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.12, 0.7),
+        new THREE.MeshBasicMaterial({ color: 0xfff3c4 }));
+      strip2.position.set(bx + off, fy + FH - 0.45, bz);
+      worldGroup.add(strip2);
+    });
+    if (Math.random() < 0.75) {
+      /* partition wall with a doorway, clear of the stair strips */
+      var px0 = bx - w / 2 + 2.6, px1 = bx + w / 2 - 2.6;
+      var gapC = bx + rand(-1.5, 1.5);
+      addBox(worldGroup, (gapC - 0.9) - px0, FH - 0.35, 0.25,
+        (px0 + gapC - 0.9) / 2, fy + (FH - 0.35) / 2, bz, 0xcfc4ae, true, 0, { los: true, noShadow: true });
+      addBox(worldGroup, px1 - (gapC + 0.9), FH - 0.35, 0.25,
+        (gapC + 0.9 + px1) / 2, fy + (FH - 0.35) / 2, bz, 0xcfc4ae, true, 0, { los: true, noShadow: true });
+      addBox(worldGroup, 1.8, FH - 0.35 - 2.4, 0.25, gapC, fy + 2.4 + (FH - 0.35 - 2.4) / 2,
+        bz, 0xcfc4ae, true, 0, { los: true, noShadow: true });
+    }
+    buildFurniture(bx, bz, w, d, fy);
+    if (Math.random() < 0.62)
+      BUILDING_LOOT.push({ x: bx + rand(-w / 2 + 3.6, w / 2 - 3.6),
+        z: bz + rand(-d / 2 + 2, d / 2 - 2), y: fy });
+  }
+  /* roof: parapet, AC unit, vent, antenna, loot spot */
+  var ry = totalH;
+  addBox(worldGroup, w, 0.85, 0.35, bx, ry + 0.42, bz + d / 2 - 0.18, trimCol, true);
+  addBox(worldGroup, w, 0.85, 0.35, bx, ry + 0.42, bz - d / 2 + 0.18, trimCol, true);
+  addBox(worldGroup, 0.35, 0.85, d, bx + w / 2 - 0.18, ry + 0.42, bz, trimCol, true);
+  addBox(worldGroup, 0.35, 0.85, d, bx - w / 2 + 0.18, ry + 0.42, bz, trimCol, true);
+  addBox(worldGroup, 2.2, 1.1, 1.6, bx - w / 4, ry + 0.55, bz - d / 4, 0x9aa3ad, true);
+  var vent = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.1, 10), mat(0x707a86));
+  vent.position.set(bx + w / 4, ry + 0.55, bz + d / 4);
+  vent.castShadow = true;
+  worldGroup.add(vent);
+  if (Math.random() < 0.5) {
+    var mast = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.09, 4.2, 6), mat(0x374151));
+    mast.position.set(bx + w / 2 - 1.4, ry + 2.1, bz - d / 2 + 1.4);
+    worldGroup.add(mast);
+  }
+  if (Math.random() < 0.5)
+    BUILDING_LOOT.push({ x: bx + rand(-3, 3), z: bz + rand(-3, 3), y: ry, good: floors >= 3 });
+  if (opts.sign) addSign(opts.sign, "#d8b4fe", doorPos[0] + outX * 1.2, 4.4,
+    doorPos[1] + outZ * 1.2, 7);
+}
+/* corridor from a connected building's basement into the tunnel */
+function buildBasementCorridor(zFrom, zTo) {
+  var zc = (zFrom + zTo) / 2, len = Math.abs(zTo - zFrom);
+  var noSh = { noShadow: true, los: true };
+  addBox(worldGroup, 4.8, 0.6, len, -61, -6.3, zc, 0x6b7280, true, 0, noSh);
+  addBox(worldGroup, 4.8, 0.6, len, -61, -0.38, zc, 0x5b6770, true, 0, noSh);
+  addBox(worldGroup, 0.4, 5.4, len, -63.2, -3.35, zc, 0x8a94a3, true, 0, noSh);
+  addBox(worldGroup, 0.4, 5.4, len, -58.8, -3.35, zc, 0x8a94a3, true, 0, noSh);
+  /* surface cover so the corridor reads as a paved strip from above */
+  addBox(worldGroup, 5.2, 0.22, len, -61, 0.0, zc, 0x79818c, true, 0, { los: true });
+  [-63.4, -58.6].forEach(function (ex) {
+    var edge = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.06, len),
+      new THREE.MeshBasicMaterial({ color: 0xa855f7 }));
+    edge.position.set(ex, 0.14, zc);
+    worldGroup.add(edge);
+  });
+  for (var i = 0; i < 3; i++) {
+    var lz = lerp(zFrom, zTo, (i + 0.5) / 3);
+    var strip = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.14, 0.8),
+      new THREE.MeshBasicMaterial({ color: 0xfff3c4 }));
+    strip.position.set(-61, -0.8, lz);
+    worldGroup.add(strip);
+  }
+  var line = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.05, len),
+    new THREE.MeshBasicMaterial({ color: 0xf59e0b }));
+  line.position.set(-61, -5.97, zc);
+  worldGroup.add(line);
+  var pl = new THREE.PointLight(0xffe6b0, 0.85, 24);
+  pl.position.set(-61, -2.4, zc);
+  worldGroup.add(pl);
+}
+
+/* deterministic world layout: host and guest must see the same buildings */
 function buildWorld() {
+  var origRandom = Math.random;
+  var seed = 20261225;
+  Math.random = function () {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed / 2147483648;
+  };
+  try { buildWorldInner(); } finally { Math.random = origRandom; }
+}
+function buildWorldInner() {
   if (worldGroup) scene.remove(worldGroup);
   worldGroup = new THREE.Group();
   colliders = [];
+  BUILDINGS = []; dynRamps = []; BUILDING_LOOT = [];
+  _mergeBuckets = {}; WINDOW_XFORMS = [];
 
   // water (ring, so it does not slice through the underground tunnel)
   var water = new THREE.Mesh(new THREE.RingGeometry(MAP_R + 6, 700, 48),
@@ -1526,7 +2020,7 @@ function buildWorld() {
   // (shape Y maps to world -Z after the -90 degree X rotation)
   var groundShape = new THREE.Shape();
   groundShape.absarc(0, 0, MAP_R, 0, Math.PI * 2, false);
-  [UNDER.west, UNDER.east].forEach(function (r) {
+  [UNDER.west, UNDER.east].concat(BASEMENT_RECTS).forEach(function (r) {
     var hole = new THREE.Path();
     hole.moveTo(r.minX, -r.minZ);
     hole.lineTo(r.maxX, -r.minZ);
@@ -1535,11 +2029,13 @@ function buildWorld() {
     hole.closePath();
     groundShape.holes.push(hole);
   });
-  var ground = new THREE.Mesh(new THREE.ShapeGeometry(groundShape, 48), mat(0x5a8740));
+  var ground = new THREE.Mesh(new THREE.ShapeGeometry(groundShape, 48),
+    new THREE.MeshLambertMaterial({ map: noiseTexture("grass", "#5d8a42",
+      ["#527c3a", "#679a4b", "#4e7838", "#71a355", "#86a860"], 1 / 13, 1 / 13) }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
   worldGroup.add(ground);
   // ground patches for texture feel
-  for (var i = 0; i < 90; i++) {
+  for (var i = 0; i < 42; i++) {
     var a = rand(0, Math.PI * 2), rr = Math.sqrt(Math.random()) * (MAP_R - 12);
     if (reservedZone(Math.cos(a) * rr, Math.sin(a) * rr, 6)) continue;
     var patch = new THREE.Mesh(new THREE.CircleGeometry(rand(6, 20), 10),
@@ -1549,19 +2045,99 @@ function buildWorld() {
     patch.receiveShadow = true;
     worldGroup.add(patch);
   }
-  // roads (cross)
-  var roadMat = mat(0x4b4f55);
-  [[MAP_R * 2, 11, 0, 0], [11, MAP_R * 2, 0, 0]].forEach(function (r) {
-    var road = new THREE.Mesh(new THREE.PlaneGeometry(r[0], r[1]), roadMat);
+  // roads (cross) with sidewalks, centre dashes, crosswalks, lamps
+  [[MAP_R * 2, 11, 0, 0, 60, 2], [11, MAP_R * 2, 0, 0, 2, 60]].forEach(function (r) {
+    var road = new THREE.Mesh(new THREE.PlaneGeometry(r[0], r[1]),
+      new THREE.MeshLambertMaterial({ map: noiseTexture("asphalt" + r[4], "#45484e",
+        ["#3c3f45", "#51555c", "#5d6167"], r[4], r[5]) }));
     road.rotation.x = -Math.PI / 2; road.position.set(r[2], 0.04, r[3]);
     road.receiveShadow = true;
     worldGroup.add(road);
   });
+  [[MAP_R * 2, 2.6, 0, -6.8], [MAP_R * 2, 2.6, 0, 6.8],
+   [2.6, MAP_R * 2, -6.8, 0], [2.6, MAP_R * 2, 6.8, 0]].forEach(function (r) {
+    var walk = new THREE.Mesh(new THREE.PlaneGeometry(r[0], r[1]),
+      new THREE.MeshLambertMaterial({ map: noiseTexture("concrete", "#9aa0a3",
+        ["#8d9396", "#a8adb0", "#7f868a"], 30, 1) }));
+    walk.rotation.x = -Math.PI / 2; walk.position.set(r[2], 0.055, r[3]);
+    walk.receiveShadow = true;
+    worldGroup.add(walk);
+  });
+  var dashMat = new THREE.MeshBasicMaterial({ color: 0xf3e9c8 });
+  for (var di = -MAP_R + 10; di < MAP_R - 8; di += 11) {
+    if (Math.abs(di) < 12) continue;
+    [[di, 0, 4.5, 0.35], [0, di, 0.35, 4.5]].forEach(function (dp) {
+      var dash = new THREE.Mesh(new THREE.PlaneGeometry(dp[2], dp[3]), dashMat);
+      dash.rotation.x = -Math.PI / 2;
+      dash.position.set(dp[0], 0.065, dp[1]);
+      worldGroup.add(dash);
+    });
+  }
+  for (var cw = -4; cw <= 4; cw += 2) {
+    [[cw, -8.6, 1.1, 3.4], [cw, 8.6, 1.1, 3.4], [-8.6, cw, 3.4, 1.1], [8.6, cw, 3.4, 1.1]]
+    .forEach(function (cp) {
+      var stripe = new THREE.Mesh(new THREE.PlaneGeometry(cp[2], cp[3]),
+        new THREE.MeshBasicMaterial({ color: 0xe8e8e8 }));
+      stripe.rotation.x = -Math.PI / 2;
+      stripe.position.set(cp[0], 0.065, cp[1]);
+      worldGroup.add(stripe);
+    });
+  }
+  for (var li = -200; li <= 200; li += 40) {
+    if (Math.abs(li) < 16) continue;
+    [[li, -7.6], [li + 20, 7.6], [-7.6, li], [7.6, li + 20]].forEach(function (lp) {
+      if (reservedZone(lp[0], lp[1], 1)) return;
+      var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 5.6, 7), mat(0x3f4750));
+      pole.position.set(lp[0], 2.8, lp[1]); pole.castShadow = true;
+      worldGroup.add(pole);
+      var head = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.16, 0.34),
+        new THREE.MeshBasicMaterial({ color: 0xfff0bc }));
+      head.position.set(lp[0], 5.65, lp[1]);
+      worldGroup.add(head);
+      colliders.push({ minX: lp[0] - 0.3, maxX: lp[0] + 0.3, minZ: lp[1] - 0.3,
+        maxZ: lp[1] + 0.3, top: 5.6, bottom: 0 });
+    });
+  }
+  /* distant mountains + clouds for a real horizon */
+  for (var mi = 0; mi < 26; mi++) {
+    var ma = mi / 26 * Math.PI * 2 + rand(-0.06, 0.06);
+    var mr = rand(400, 540), mh = rand(46, 105);
+    var mtn = new THREE.Mesh(new THREE.ConeGeometry(rand(70, 130), mh, 6),
+      mat(choice([0x6d8296, 0x7d92a6, 0x5f7488])));
+    mtn.position.set(Math.cos(ma) * mr, mh / 2 - 4, Math.sin(ma) * mr);
+    worldGroup.add(mtn);
+    var snow = new THREE.Mesh(new THREE.ConeGeometry(rand(16, 26), mh * 0.24, 6), mat(0xeef4f8));
+    snow.position.set(mtn.position.x, mh - 4 - mh * 0.12, mtn.position.z);
+    worldGroup.add(snow);
+  }
+  for (var ci2 = 0; ci2 < 22; ci2++) {
+    var cloud = new THREE.Group();
+    var cm = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.88 });
+    for (var cb = 0; cb < 4; cb++) {
+      var puff = new THREE.Mesh(new THREE.SphereGeometry(rand(4, 8), 10, 8), cm);
+      puff.scale.y = 0.42;
+      puff.position.set(cb * rand(4, 6) - 8, rand(-0.8, 0.8), rand(-2.5, 2.5));
+      cloud.add(puff);
+    }
+    var ca = rand(0, Math.PI * 2), cr = rand(60, 330);
+    cloud.position.set(Math.cos(ca) * cr, rand(74, 108), Math.sin(ca) * cr);
+    worldGroup.add(cloud);
+  }
+  /* the two basement buildings linked to the tunnel */
+  CONNECTED.forEach(function (cb2) {
+    buildBuilding(cb2.x, cb2.z, 16, 16, 3, 0xb8a88f, {
+      basement: true, corridorSide: cb2.corridorSide, doorSide: cb2.doorSide,
+      sign: "地下通路直結ビル", roofCol: 0x4a5568 });
+  });
+  buildBasementCorridor(68, 80);
+  buildBasementCorridor(44, 56);
 
   // POI buildings
   POIS.forEach(function (poi, pi) {
     // plaza
-    var plaza = new THREE.Mesh(new THREE.CircleGeometry(poi.r * 0.72, 24), mat(0x79818c));
+    var plaza = new THREE.Mesh(new THREE.CircleGeometry(poi.r * 0.72, 24),
+      new THREE.MeshLambertMaterial({ map: noiseTexture("plaza", "#828a94",
+        ["#767f89", "#8f979f", "#6d767f"], 9, 9) }));
     plaza.rotation.x = -Math.PI / 2; plaza.position.set(poi.x, 0.05, poi.z);
     plaza.receiveShadow = true;
     worldGroup.add(plaza);
@@ -1573,28 +2149,15 @@ function buildWorld() {
       var bz = poi.z + Math.sin(ang) * dist;
       if (Math.abs(bx) < 9 || Math.abs(bz) < 9) continue; // keep roads clear
       if (reservedZone(bx, bz, 8)) continue; // keep tower/underground/hills clear
-      var w = rand(8, 15), d = rand(8, 15);
-      var low = Math.random() < 0.3;
-      var h = low ? rand(2.6, 3.4) : rand(5.5, pi === 0 ? 17 : 12);
+      var w = rand(10.5, 15.5), d = rand(10.5, 15.5);
+      if (insideBuilding(bx, bz, Math.max(w, d) / 2 + 1.5)) continue;
+      var low = Math.random() < 0.28;
+      var floors = low ? 1 : 2 + Math.floor(Math.random() * (pi === 0 ? 4 : 3));
       var col = choice(BUILDING_COLORS);
-      addBox(worldGroup, w, h, d, bx, h / 2, bz, col, true);
-      // roof slab
-      addBox(worldGroup, w + 0.7, 0.5, d + 0.7, bx, h + 0.25, bz, choice(ROOF_COLORS), false);
-      colliders.push({ minX: bx - (w + 0.7) / 2, maxX: bx + (w + 0.7) / 2, minZ: bz - (d + 0.7) / 2, maxZ: bz + (d + 0.7) / 2, top: h + 0.5, bottom: h, los: true });
-      // windows (dark insets on two faces)
-      var winMat = new THREE.MeshLambertMaterial({ color: 0x22303f });
-      var rows = Math.max(1, Math.floor(h / 3));
-      for (var r2 = 0; r2 < rows; r2++) {
-        for (var c2 = -1; c2 <= 1; c2++) {
-          if (Math.random() < 0.3) continue;
-          var win = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.4), winMat);
-          win.position.set(bx + c2 * (w / 3.4), 1.8 + r2 * 3, bz + d / 2 + 0.03);
-          worldGroup.add(win);
-          var win2 = win.clone();
-          win2.position.z = bz - d / 2 - 0.03; win2.rotation.y = Math.PI;
-          worldGroup.add(win2);
-        }
-      }
+      var ddx = poi.x - bx, ddz = poi.z - bz;
+      var doorSide = Math.abs(ddx) > Math.abs(ddz) ? (ddx > 0 ? "E" : "W")
+                                                   : (ddz > 0 ? "S" : "N");
+      buildBuilding(bx, bz, w, d, floors, col, { doorSide: doorSide });
       // crates beside low buildings so roofs are climbable
       if (low || Math.random() < 0.45) {
         var cx = bx + w / 2 + 1.1, cz = bz + rand(-d / 3, d / 3);
@@ -1625,10 +2188,13 @@ function buildWorld() {
       var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.45, 2.6, 7), mat(0x6b4a2b));
       trunk.position.set(x, 1.3, z); trunk.castShadow = true;
       worldGroup.add(trunk);
-      var leaves = new THREE.Mesh(new THREE.ConeGeometry(rand(1.9, 2.7), rand(4.2, 6), 8),
-        mat(choice([0x2f6b33, 0x3a7d3c, 0x2b5d4f])));
-      leaves.position.set(x, 2.6 + 2.4, z); leaves.castShadow = true;
-      worldGroup.add(leaves);
+      var leafCol = choice([0x2f6b33, 0x3a7d3c, 0x2b5d4f, 0x477d35]);
+      [[0, 4.6, 0, 2.5], [-1.2, 3.7, 0.5, 1.7], [1.2, 3.9, -0.4, 1.8]].forEach(function (o) {
+        var leaves = new THREE.Mesh(new THREE.SphereGeometry(o[3] * rand(0.85, 1.1), 10, 8), mat(leafCol));
+        leaves.position.set(x + o[0], o[1], z + o[2]);
+        leaves.castShadow = true;
+        worldGroup.add(leaves);
+      });
       colliders.push({ minX: x - 0.45, maxX: x + 0.45, minZ: z - 0.45, maxZ: z + 0.45, top: 3.2, bottom: 0 });
     } else if (kind < 0.62) { // rock
       var s = rand(1.4, 3.4);
@@ -1651,6 +2217,9 @@ function buildWorld() {
   buildHills();
   buildTower();
   buildUnderground();
+  flushMergedBoxes();
+  flushWindows();
+  buildColliderGrid();
   scene.add(worldGroup);
 }
 
@@ -1662,9 +2231,10 @@ function buildWorld() {
    underneath the tower ramps and bridge. */
 function groundHeightAt(x, z, feetY) {
   var ur = underRampAt(x, z);
-  if (ur) return rampHeightAt(ur, x, z);
+  if (ur && feetY < 1.0) return rampHeightAt(ur, x, z);
   var g = 0;
   if (inRect(x, z, UNDER, 0) && feetY < -1) g = UNDER.floor;
+  if (feetY < -1 && inBasementRect(x, z)) g = UNDER.floor;
   var hh = hillHeightAt(x, z);
   if (hh > g && hh <= feetY + 0.9) g = hh;
   var i, r, rh;
@@ -1674,23 +2244,29 @@ function groundHeightAt(x, z, feetY) {
     rh = rampHeightAt(r, x, z);
     if (rh > g && rh <= feetY + 0.9) g = rh;
   }
+  for (i = 0; i < dynRamps.length; i++) {
+    r = dynRamps[i];
+    if (r.under || !inRect(x, z, r, 0)) continue;
+    rh = rampHeightAt(r, x, z);
+    if (rh > g && rh <= feetY + 0.9) g = rh;
+  }
   for (i = 0; i < PLATFORMS.length; i++) {
     r = PLATFORMS[i];
     if (inRect(x, z, r, 0) && r.top > g && r.top <= feetY + 0.9) g = r.top;
   }
-  for (i = 0; i < colliders.length; i++) {
-    var c = colliders[i];
+  eachColliderNear(x, x, z, z, function (c) {
     if (x >= c.minX && x <= c.maxX && z >= c.minZ && z <= c.maxZ) {
       if (c.top <= feetY + 0.65 && c.top > g) g = c.top;
     }
-  }
+  });
   return g;
 }
 function collideXZ(pos, radius, feetY) {
-  for (var i = 0; i < colliders.length; i++) {
-    var c = colliders[i];
-    if (c.top <= feetY + 0.65) continue;           // can step / stand on it
-    if (feetY + 1.7 <= (c.bottom == null ? 0 : c.bottom)) continue; // walk under it
+  eachColliderNear(pos.x - radius, pos.x + radius, pos.z - radius, pos.z + radius, function (c) {
+    if (c.top <= feetY + 0.65) return;             // can step / stand on it
+    if (feetY + 1.7 <= (c.bottom == null ? 0 : c.bottom)) return; // walk under it
+    /* emerging from a stairwell: the floor slab edge must not wall you in */
+    if (c.slab && feetY > (c.bottom == null ? 0 : c.bottom) - 1.75) return;
     var nx = clamp(pos.x, c.minX, c.maxX);
     var nz = clamp(pos.z, c.minZ, c.maxZ);
     var dx = pos.x - nx, dz = pos.z - nz;
@@ -1710,7 +2286,7 @@ function collideXZ(pos, radius, feetY) {
         pos.z = nz + dz / d * radius;
       }
     }
-  }
+  });
   var dc = Math.sqrt(pos.x * pos.x + pos.z * pos.z);
   if (dc > MAP_R - 2) { pos.x *= (MAP_R - 2) / dc; pos.z *= (MAP_R - 2) / dc; }
 }
@@ -1733,13 +2309,11 @@ function losBlocked(ax, ay, az, bx, by, bz) {
   if (terrainBlocked(ax, ay, az, bx, by, bz)) return true;
   var loX = Math.min(ax, bx), hiX = Math.max(ax, bx);
   var loZ = Math.min(az, bz), hiZ = Math.max(az, bz);
-  for (var i = 0; i < colliders.length; i++) {
-    var c = colliders[i];
-    if (!c.los && c.top - (c.bottom == null ? 0 : c.bottom) < 2.1) continue;
-    if (c.maxX < loX || c.minX > hiX || c.maxZ < loZ || c.minZ > hiZ) continue;
+  return eachColliderNear(loX, hiX, loZ, hiZ, function (c) {
+    if (!c.los && c.top - (c.bottom == null ? 0 : c.bottom) < 2.1) return;
+    if (c.maxX < loX || c.minX > hiX || c.maxZ < loZ || c.minZ > hiZ) return;
     if (rayAABB(ax, ay, az, bx - ax, by - ay, bz - az, c, 1) !== null) return true;
-  }
-  return false;
+  });
 }
 // ray vs AABB (collider bottom..top). dir need not be normalized; t in [0,maxT]
 function rayAABB(ox, oy, oz, dx, dy, dz, c, maxT) {
@@ -1776,12 +2350,11 @@ function rayWorldDist(ox, oy, oz, dx, dy, dz, maxDist) {
   var ex = ox + dx * maxDist, ez = oz + dz * maxDist;
   var loX = Math.min(ox, ex), hiX = Math.max(ox, ex);
   var loZ = Math.min(oz, ez), hiZ = Math.max(oz, ez);
-  for (var i = 0; i < colliders.length; i++) {
-    var c = colliders[i];
-    if (c.maxX < loX || c.minX > hiX || c.maxZ < loZ || c.minZ > hiZ) continue;
+  eachColliderNear(loX, hiX, loZ, hiZ, function (c) {
+    if (c.maxX < loX || c.minX > hiX || c.maxZ < loZ || c.minZ > hiZ) return;
     var t = rayAABB(ox, oy, oz, dx, dy, dz, c, best);
     if (t !== null && t < best) best = t;
-  }
+  });
   if (dy < -0.0001) {
     /* surface plane, or the tunnel floor when shooting underground;
        shots into an entrance pit keep going down the ramp */
@@ -1869,7 +2442,7 @@ function spawnLoot(type, x, z, opts) {
     lootItems.splice(oldest, 1);
   }
   var grp = new THREE.Group();
-  var y = opts.y != null ? opts.y : groundHeightAt(x, z, 3);
+  var y = opts.y != null ? opts.y : groundHeightAt(x, z, 0.1);
   grp.position.set(x, y, z);
   var label = "", labelColor = "#fff", ringColor = 0xffffff;
   if (type === "weapon") {
@@ -1962,6 +2535,17 @@ function scatterLoot() {
   spawnLoot("cell", -76, 64.6, { y: UNDER.floor });
   spawnLoot("syringe", -46, 59.4, { y: UNDER.floor });
   spawnLoot("ammo", -38, 62, { ammo: "heavy", amount: 60, y: UNDER.floor });
+  /* indoor loot: weapons/heals on floors, roofs and in the basements */
+  BUILDING_LOOT.forEach(function (spot) {
+    var roll3 = Math.random();
+    if (spot.good || roll3 < 0.42)
+      spawnLoot("weapon", spot.x, spot.z, { weapon: choice(weaponPool), y: spot.y });
+    else if (roll3 < 0.58)
+      spawnLoot("armor", spot.x, spot.z, { level: choice([2, 2, 3]), y: spot.y });
+    else if (roll3 < 0.82)
+      spawnLoot(Math.random() < 0.55 ? "cell" : "syringe", spot.x, spot.z, { y: spot.y });
+    else spawnLoot("battery", spot.x, spot.z, { y: spot.y });
+  });
   spawnLoot("armor", HILLS[0].x, HILLS[0].z, { level: 2, y: HILLS[0].h });
   spawnLoot("weapon", HILLS[1].x, HILLS[1].z, { weapon: "flatline", y: HILLS[1].h });
   spawnLoot("cell", HILLS[1].x + 3, HILLS[1].z + 3, { y: HILLS[1].h });
@@ -2953,7 +3537,7 @@ function pickPatrolPoint(b) {
       x = player.pos.x + Math.cos(a2) * rr2; z = player.pos.z + Math.sin(a2) * rr2;
     }
     if (Math.sqrt(x * x + z * z) > MAP_R - 10) continue;
-    if (structureZone(x, z, 2)) continue;
+    if (structureZone(x, z, 2) || insideBuilding(x, z, 1)) continue;
     if (G.zone && !insideZone(x, z, 4)) continue;
     /* hilltops are fine patrol points; building roofs are not */
     if (hillHeightAt(x, z) < 0.3 && groundHeightAt(x, z, 0.1) > 0.4) continue;
@@ -2968,7 +3552,7 @@ function pushOutOfStructures(dest) {
   var rects = [
     { minX: 49, maxX: 79, minZ: -79, maxZ: -49 },
     { minX: -109, maxX: -13, minZ: 51, maxZ: 73 }
-  ];
+  ].concat(BUILDINGS);
   for (var i = 0; i < rects.length; i++) {
     var r = rects[i];
     if (dest.x > r.minX && dest.x < r.maxX && dest.z > r.minZ && dest.z < r.maxZ) {
@@ -3322,7 +3906,7 @@ function updateBot(b, dt) {
       for (var et = 0; et < 10 && !esc; et++) {
         var ea = rand(0, Math.PI * 2), er = rand(15, 24);
         var ex = b.pos.x + Math.cos(ea) * er, ez = b.pos.z + Math.sin(ea) * er;
-        if (insideZone(ex, ez, 3) && !structureZone(ex, ez, 1) &&
+        if (insideZone(ex, ez, 3) && !structureZone(ex, ez, 1) && !insideBuilding(ex, ez, 1) &&
             Math.sqrt(ex * ex + ez * ez) < MAP_R - 8 &&
             (hillHeightAt(ex, ez) > 0.3 || groundHeightAt(ex, ez, 0.1) < 0.4))
           esc = { x: ex, z: ez };
@@ -3972,6 +4556,20 @@ function drawMinimap() {
     mmCtx.lineTo(cx + ent[0] * scale + 4, cy + ent[1] * scale - 3);
     mmCtx.lineTo(cx + ent[0] * scale, cy + ent[1] * scale + 4);
     mmCtx.closePath(); mmCtx.fill();
+  });
+  mmCtx.strokeStyle = "rgba(192,132,252,.9)";
+  mmCtx.lineWidth = 5;
+  mmCtx.setLineDash([7, 6]);
+  mmCtx.beginPath();
+  mmCtx.moveTo(cx - 61 * scale, cy + 36 * scale);
+  mmCtx.lineTo(cx - 61 * scale, cy + 88 * scale);
+  mmCtx.stroke();
+  mmCtx.setLineDash([]);
+  [[-61, 88], [-61, 36]].forEach(function (bp) {
+    mmCtx.fillStyle = "#7c3aed";
+    mmCtx.fillRect(cx + bp[0] * scale - 8, cy + bp[1] * scale - 8, 16, 16);
+    mmCtx.strokeStyle = "#ffffff"; mmCtx.lineWidth = 2.5;
+    mmCtx.strokeRect(cx + bp[0] * scale - 8, cy + bp[1] * scale - 8, 16, 16);
   });
   var twx = cx + TOWER.x * scale, twy = cy + TOWER.z * scale;
   mmCtx.fillStyle = "#f59e0b";
@@ -4737,7 +5335,7 @@ function loop(now) {
    renders bots as puppets from host snapshots. Each player owns their
    own HP and lives; every hit carries an ID so a resent notice cannot
    apply damage twice. Solo play is untouched when NET.on is false. */
-var NET_VERSION = "オンライン v1";
+var NET_VERSION = "オンライン v2 リアルビル";
 var NET = {
   on: false, role: null, myTeam: "ally", oppTeam: "enemy",
   name: "", peerName: "", peerUid: null, code: "",
