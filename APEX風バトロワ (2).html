@@ -30,6 +30,16 @@
   body.in-game, body.in-game *, body.in-game *:hover {
     cursor: none !important;
   }
+  /* Pointer lock refused (in-app browser etc.): position-steering fallback
+     needs a visible cursor so the player can bring it back to center. */
+  html.in-game.lock-fallback, html.in-game.lock-fallback body,
+  html.in-game.lock-fallback #game-container,
+  html.in-game.lock-fallback #game-container *,
+  html.in-game.lock-fallback *, html.in-game.lock-fallback *:hover,
+  body.in-game.lock-fallback, body.in-game.lock-fallback *,
+  body.in-game.lock-fallback *:hover {
+    cursor: auto !important;
+  }
   #game-container { position: fixed; inset: 0; overflow: hidden; background: #0b0e13; }
   #game-container:fullscreen { width: 100%; height: 100%; background: #0b0e13; }
   #game-container:-webkit-full-screen { width: 100%; height: 100%; background: #0b0e13; }
@@ -4839,6 +4849,9 @@ var mouseLookArmed = false;   // a mouse move happened during this play stretch
 var lastLockAttempt = 0;
 var lockLossSuppressUntil = 0;  // fullscreen transition may drop lock: do not pause for that
 var lastLockHint = 0;
+var lockFallback = false;  // lock refused: steer view by cursor position
+var mousePosKnown = false; // a real mousemove reported the cursor position
+var lockWatchdog = 0;      // timer id: silent lock refusal detection
 
 function resetMouseLook() {
   lastMouseX = mouseX; lastMouseY = mouseY;
@@ -4854,8 +4867,17 @@ function lockPointer(force) {
   lastLockAttempt = now;
   try {
     var req = gameContainer.requestPointerLock || gameContainer.webkitRequestPointerLock;
-    var p = req && req.call(gameContainer);
+    if (!req) { onPointerLockError(); return; }  // no pointer lock API at all
+    var p = req.call(gameContainer);
     if (p && p.catch) p.catch(function () { onPointerLockError(); });
+    /* Some in-app browsers silently ignore the request: no lock, no error.
+       If the lock has not landed shortly after the attempt, switch to the
+       position-steering fallback so the view can still turn 360 degrees. */
+    clearTimeout(lockWatchdog);
+    lockWatchdog = setTimeout(function () {
+      if (!pointerLocked && (G.state === "playing" || G.state === "dropping"))
+        onPointerLockError();
+    }, 700);
   } catch (e) { onPointerLockError(); }
 }
 var lastFsAttempt = -10000;  // first fullscreen attempt is never throttled
@@ -4940,6 +4962,8 @@ function onPointerLockChange() {
     if (G.state !== "playing" && G.state !== "dropping") {
       unlockPointer();   // never trap the cursor on a menu/pause screen
     } else {
+      lockFallback = false;  // lock landed: back to movement-amount look
+      clearTimeout(lockWatchdog);
       resetMouseLook();
       if (pendingFullscreen) {
         setTimeout(function () {
@@ -4969,10 +4993,12 @@ function onPointerLockChange() {
 document.addEventListener("pointerlockchange", onPointerLockChange);
 document.addEventListener("webkitpointerlockchange", onPointerLockChange);
 function onPointerLockError() {
-  pointerLocked = false;   // lock refused: game keeps running on mouse-move look
-  /* Without lock the cursor stops at the screen edge and the view cannot
-     turn further that way. The persistent #lock-hint (via updateCursorCross)
-     shows the state and the fixing click until the lock lands. */
+  pointerLocked = false;   // lock refused in this environment
+  /* Without lock the cursor stops at the screen edge and movement-amount
+     look cannot turn further that way, so switch to position steering:
+     cursor right of center turns right, back to center stops. A later
+     click still retries the lock, and if it lands we return to normal. */
+  if (!IS_TOUCH) lockFallback = true;
   updateCursorCross();
 }
 document.addEventListener("pointerlockerror", onPointerLockError);
@@ -4985,12 +5011,18 @@ function updateCursorCross() {
      from lockchange / fullscreenchange / blur / visibilitychange and
      never clears the class while a match is running. */
   var inGame = (G.state === "playing" || G.state === "dropping") && !shopIsOpen();
+  var fb = inGame && lockFallback && !pointerLocked && !IS_TOUCH;
   document.documentElement.classList.toggle("in-game", inGame);
   document.body.classList.toggle("in-game", inGame);
   if (gameContainer) gameContainer.classList.toggle("in-game", inGame);
-  document.documentElement.style.cursor = inGame ? "none" : "";
-  document.body.style.cursor = inGame ? "none" : "";
-  if (gameContainer) gameContainer.style.cursor = inGame ? "none" : "";
+  document.documentElement.classList.toggle("lock-fallback", fb);
+  document.body.classList.toggle("lock-fallback", fb);
+  /* cursor hidden while locked / lockable; visible only in fallback so
+     the player can see where the steering cursor is */
+  var cur = (inGame && !fb) ? "none" : "";
+  document.documentElement.style.cursor = cur;
+  document.body.style.cursor = cur;
+  if (gameContainer) gameContainer.style.cursor = cur;
   updateLockHint();
 }
 function updateLockHint() {
@@ -4999,6 +5031,9 @@ function updateLockHint() {
   var show = !IS_TOUCH && !pointerLocked &&
     (G.state === "playing" || G.state === "dropping") && !shopIsOpen() &&
     $("pause-screen").classList.contains("hidden");
+  el.textContent = lockFallback
+    ? "マウスを真ん中に戻すと視点が止まるよ（端に寄せるほど速く回る）"
+    : "クリックでマウス固定（360度どこへでも向けるよ）";
   el.style.display = show ? "block" : "none";
 }
 function mouseZoomFactor() {
@@ -5010,6 +5045,25 @@ function applyMouseLook(dx, dy) {
   var sens = 0.0021 * mouseZoomFactor();
   player.yaw -= dx * sens;    // mouse right -> turn right
   player.pitch = clamp(player.pitch - dy * sens, -1.45, 1.45);  // mouse up -> look up
+}
+/* Position-steering fallback (pointer lock refused, e.g. in-app browser):
+   cursor offset from screen center sets turn speed. Center deadzone =
+   stopped; further out = faster, capped. Right turns right, up looks up,
+   same directions as normal mouse look. */
+function steerAxis(n) {  // n: -1..1 offset from center
+  var dz = 0.12, a = Math.abs(n);
+  if (a <= dz) return 0;
+  var m = Math.min(1, (a - dz) / (1 - dz));
+  return (n < 0 ? -1 : 1) * Math.pow(m, 1.4);
+}
+function applyFallbackLook(dt) {
+  if (!lockFallback || pointerLocked || IS_TOUCH || !player || !mousePosKnown) return;
+  if (G.state !== "playing" && G.state !== "dropping") return;
+  var nx = (mouseX - window.innerWidth / 2) / (window.innerWidth / 2);
+  var ny = (mouseY - window.innerHeight / 2) / (window.innerHeight / 2);
+  var zf = mouseZoomFactor();
+  player.yaw -= steerAxis(nx) * 2.6 * zf * dt;          // right -> turn right, max ~149deg/s
+  player.pitch = clamp(player.pitch - steerAxis(ny) * 1.6 * zf * dt, -1.45, 1.45);  // up -> look up
 }
 document.addEventListener("mousemove", function (e) {
   /* Movement amount is the main axis in BOTH modes: movementX/Y keeps
@@ -5025,9 +5079,12 @@ document.addEventListener("mousemove", function (e) {
     ? clamp(e.movementY, -400, 400) : cdy;
   lastMouseX = e.clientX; lastMouseY = e.clientY;
   mouseX = e.clientX; mouseY = e.clientY;
+  mousePosKnown = true;
   if ((G.state === "playing" || G.state === "dropping") && player) {
     mouseLookArmed = true;
-    applyMouseLook(dx, dy);
+    /* fallback: position steering in the main loop turns the view;
+       applying movement deltas too would double the turn speed */
+    if (!(lockFallback && !pointerLocked)) applyMouseLook(dx, dy);
   }
 });
 /* No edge turn: the view rotates only by the amount the mouse actually
@@ -5035,17 +5092,20 @@ document.addEventListener("mousemove", function (e) {
    the mouse stops (including resting at a screen edge) the view stops. */
 document.addEventListener("mouseleave", function () {
   mouseLookArmed = false;
+  mousePosKnown = false;  // fallback steering stops until mouse returns
   lastMouseX = null; lastMouseY = null;   // re-entry must not jump the view
 });
 window.addEventListener("blur", function () {
   input.firing = false; input.ads = false; input.keys = {};
   mouseLookArmed = false;
+  mousePosKnown = false;
   lastMouseX = null; lastMouseY = null;
   updateCursorCross();   // blur during play must not bring the cursor back
 });
 document.addEventListener("visibilitychange", function () {
   input.firing = false; input.ads = false; input.keys = {};
   mouseLookArmed = false;
+  mousePosKnown = false;
   lastMouseX = null; lastMouseY = null;
   updateCursorCross();   // tab switch during play must not bring the cursor back
 });
@@ -5299,6 +5359,7 @@ function loop(now) {
   lastT = now;
   if (G.state === "playing" || G.state === "dropping") {
     G.time += dt;
+    applyFallbackLook(dt);  // no-op unless pointer lock was refused
     updatePlayer(dt);
     if (player.landed) {
       if (NET.on && NET.role === "guest") netGuestZone(dt); else updateZone(dt);
@@ -5388,7 +5449,7 @@ function loop(now) {
    renders bots as puppets from host snapshots. Each player owns their
    own HP and lives; every hit carries an ID so a resent notice cannot
    apply damage twice. Solo play is untouched when NET.on is false. */
-var NET_VERSION = "オンライン v2.1 リアルビル";
+var NET_VERSION = "オンライン v2.2 リアルビル";
 var NET = {
   on: false, role: null, myTeam: "ally", oppTeam: "enemy",
   name: "", peerName: "", peerUid: null, code: "",
