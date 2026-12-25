@@ -267,6 +267,15 @@
     font-weight: 700; font-size: 14.5px; text-shadow: 0 1px 4px #000; opacity: 0; transition: opacity .25s;
     white-space: nowrap;
   }
+  /* shown the whole time pointer lock is NOT held during a match, so the
+     player can see the state and the one click that fixes it */
+  #lock-hint {
+    position: absolute; left: 50%; bottom: 19%; transform: translateX(-50%);
+    display: none; padding: 7px 16px; border-radius: 999px;
+    background: rgba(10,14,20,.72); border: 1.5px solid #ffd23e; color: #ffd23e;
+    font-weight: 900; font-size: 15px; letter-spacing: .04em; white-space: nowrap;
+    text-shadow: 0 1px 3px #000;
+  }
   .dmg-num {
     position: absolute; font-family: "Rajdhani", sans-serif; font-weight: 700; font-size: 21px;
     transform: translate(-50%,-50%); text-shadow: 0 1px 3px rgba(0,0,0,.9); pointer-events: none;
@@ -645,6 +654,7 @@
   <div id="prompt"></div>
   <div id="banner"></div>
   <div id="toast"></div>
+  <div id="lock-hint">クリックでマウス固定（360度どこへでも向けるよ）</div>
   <div id="respawn-overlay"></div>
   <div id="dmg-layer"></div>
 </div>
@@ -4710,6 +4720,7 @@ function startMatch() {
 function endMatch(won) {
   if (G.state === "over") return;
   G.state = "over";
+  updateLockHint();
   if (NET.on) {
     if (NET.role === "host")
       netSend("end", { wonTeam: G.allyKills >= KILL_GOAL ? "ally" : "enemy" });
@@ -4759,6 +4770,7 @@ function pauseGame() {
     $("pause-screen").classList.remove("hidden");
     document.body.classList.add("net-pause");
     unlockPointer();
+    updateLockHint();
     return;
   }
   G.stateBeforePause = G.state;
@@ -4836,7 +4848,9 @@ function lockPointer(force) {
   if (IS_TOUCH || pointerLocked) return;
   if (G.state !== "playing" && G.state !== "dropping") return;
   var now = performance.now();
-  if (!force && now - lastLockAttempt < 800) return;  // avoid spamming retries
+  /* force = start / resume / match click: NEVER throttled, the click must
+     always try to lock immediately. Only key-repeat retries are spaced. */
+  if (!force && now - lastLockAttempt < 250) return;
   lastLockAttempt = now;
   try {
     var req = gameContainer.requestPointerLock || gameContainer.webkitRequestPointerLock;
@@ -4844,36 +4858,45 @@ function lockPointer(force) {
     if (p && p.catch) p.catch(function () { onPointerLockError(); });
   } catch (e) { onPointerLockError(); }
 }
-var lastFsAttempt = 0;
+var lastFsAttempt = -10000;  // first fullscreen attempt is never throttled
 var isFullscreen = false;
-/* Battle start / resume: try fullscreen first, then pointer lock so the
-   mouse disappears and only the crosshair shows. If either is refused
-   (iframe permissions, browser cooldown, ...) the game still starts and
-   the mouse-move delta fallback keeps the view following the mouse. */
+var pendingFullscreen = false;  // fullscreen waits until pointer lock is held
+/* Pointer lock FIRST, fullscreen only after the lock is actually held.
+   Requesting fullscreen in the same breath as the lock can drop the lock
+   again during the fullscreen transition, and the re-lock after that has
+   no user gesture left, so the browser refuses it and the view stops at
+   the screen edge. Lock is the priority: fullscreen is deferred until
+   pointerlockchange confirms the lock (still inside the click's
+   transient activation), and if fullscreen is refused the lock stands. */
+function requestFullscreenNow() {
+  if (IS_TOUCH) { pendingFullscreen = false; return; }
+  if (document.fullscreenElement || document.webkitFullscreenElement) {
+    pendingFullscreen = false;
+    return;
+  }
+  var now = performance.now();
+  if (now - lastFsAttempt < 1500) return;  // pending stays set; a later gesture retries
+  lastFsAttempt = now;
+  pendingFullscreen = false;
+  lockLossSuppressUntil = now + 2500;  // FS transition may drop lock: not an Esc pause
+  try {
+    var el = gameContainer;
+    var req = el.requestFullscreen || el.webkitRequestFullscreen;
+    var p = req && req.call(el);
+    if (p && p.catch) p.catch(function () { /* refused: pointer lock still stands */ });
+  } catch (e) { /* fullscreen refused: pointer lock still stands */ }
+}
 function enterFullscreenAndLock(force) {
   if (G.state !== "playing" && G.state !== "dropping") return;
-  var now = performance.now();
-  /* Lock FIRST, synchronously, while this call is still inside the user
-     gesture (start button / resume / click / key press). Waiting for the
-     fullscreen promise first can lose the transient activation, the lock
-     is refused, and without lock the OS cursor stops at the screen edge
-     so the view cannot turn any further that way. The online countdown
-     start has no gesture at all, so the first click in the match must
-     lock immediately here. */
+  if (IS_TOUCH) return;
+  /* Synchronous lock attempt inside the gesture (start / resume / click /
+     key). The online countdown start has no gesture, so the first click
+     in the match locks here, immediately and unthrottled. */
   lockPointer(force);
-  var wantFs = !document.fullscreenElement && !document.webkitFullscreenElement;
-  if (wantFs && (force || now - lastFsAttempt >= 1500)) {
-    lastFsAttempt = now;
-    lockLossSuppressUntil = now + 1500;
-    try {
-      var el = gameContainer;
-      var req = el.requestFullscreen || el.webkitRequestFullscreen;
-      var p = req && req.call(el);
-      if (p && p.then) {
-        p.then(function () { if (!pointerLocked) lockPointer(true); },
-               function () { if (!pointerLocked) lockPointer(true); });
-      }
-    } catch (e) { /* fullscreen refused: pointer lock above still stands */ }
+  if (pointerLocked) {
+    if (pendingFullscreen) requestFullscreenNow();
+  } else {
+    pendingFullscreen = true;  // fullscreen follows once the lock lands
   }
 }
 function exitFullscreen() {
@@ -4918,15 +4941,24 @@ function onPointerLockChange() {
       unlockPointer();   // never trap the cursor on a menu/pause screen
     } else {
       resetMouseLook();
+      if (pendingFullscreen) {
+        setTimeout(function () {
+          if (pointerLocked && pendingFullscreen &&
+              (G.state === "playing" || G.state === "dropping"))
+            requestFullscreenNow();
+        }, 300);
+      }
     }
   } else if (wasLocked && (G.state === "playing" || G.state === "dropping")) {
     if (performance.now() < lockLossSuppressUntil) {
       /* lock dropped by our own fullscreen transition, not Esc: stay in
          the match and re-lock (Esc still pauses via fullscreenchange) */
-      setTimeout(function () {
-        if (!pointerLocked && (G.state === "playing" || G.state === "dropping"))
-          lockPointer(true);
-      }, 60);
+      [60, 400, 1000].forEach(function (ms) {
+        setTimeout(function () {
+          if (!pointerLocked && (G.state === "playing" || G.state === "dropping"))
+            lockPointer(true);
+        }, ms);
+      });
     } else {
       pauseGame();       // Esc (or lock loss) during play -> pause, cursor returns
       return;
@@ -4938,16 +4970,10 @@ document.addEventListener("pointerlockchange", onPointerLockChange);
 document.addEventListener("webkitpointerlockchange", onPointerLockChange);
 function onPointerLockError() {
   pointerLocked = false;   // lock refused: game keeps running on mouse-move look
-  updateCursorCross();
   /* Without lock the cursor stops at the screen edge and the view cannot
-     turn further that way, so tell the player the one action that fixes
-     it. Throttled so repeated refusals do not spam the toast. */
-  var now = performance.now();
-  if (!IS_TOUCH && (G.state === "playing" || G.state === "dropping") &&
-      now - lastLockHint > 8000) {
-    lastLockHint = now;
-    showToast("画面をクリックするとマウスが固定されて、360度どこへでも向けるよ");
-  }
+     turn further that way. The persistent #lock-hint (via updateCursorCross)
+     shows the state and the fixing click until the lock lands. */
+  updateCursorCross();
 }
 document.addEventListener("pointerlockerror", onPointerLockError);
 document.addEventListener("webkitpointerlockerror", onPointerLockError);
@@ -4965,6 +4991,15 @@ function updateCursorCross() {
   document.documentElement.style.cursor = inGame ? "none" : "";
   document.body.style.cursor = inGame ? "none" : "";
   if (gameContainer) gameContainer.style.cursor = inGame ? "none" : "";
+  updateLockHint();
+}
+function updateLockHint() {
+  var el = $("lock-hint");
+  if (!el) return;
+  var show = !IS_TOUCH && !pointerLocked &&
+    (G.state === "playing" || G.state === "dropping") && !shopIsOpen() &&
+    $("pause-screen").classList.contains("hidden");
+  el.style.display = show ? "block" : "none";
 }
 function mouseZoomFactor() {
   if (!player) return 1;
@@ -5031,6 +5066,7 @@ document.addEventListener("mousedown", function (e) {
       e.target.closest("button, .screen, #joy-base")) return;
   if (player && player.dead) {
     if (e.button === 0) switchSpectate();
+    if (!pointerLocked) enterFullscreenAndLock(true);
     return;
   }
   if (e.button === 0) {
@@ -5042,7 +5078,7 @@ document.addEventListener("mousedown", function (e) {
     }
   }
   if (e.button === 2) input.ads = true;
-  if (!pointerLocked) enterFullscreenAndLock(false);  // retry; the shot already left
+  enterFullscreenAndLock(true);  // shot already left; lock now, never throttled
 });
 document.addEventListener("mouseup", function (e) {
   if (e.button === 0) input.firing = false;
@@ -5062,7 +5098,7 @@ document.addEventListener("keydown", function (e) {
   }
   if ((G.state === "playing" || G.state === "dropping") &&
       e.code !== "Escape" && !pointerLocked && !IS_TOUCH) {
-    enterFullscreenAndLock(false);   // refused earlier: retry on this key press
+    enterFullscreenAndLock(false);   // refused earlier: retry on key press
   }
   if (e.repeat) { input.keys[e.code] = true; return; }
   input.keys[e.code] = true;
@@ -5352,7 +5388,7 @@ function loop(now) {
    renders bots as puppets from host snapshots. Each player owns their
    own HP and lives; every hit carries an ID so a resent notice cannot
    apply damage twice. Solo play is untouched when NET.on is false. */
-var NET_VERSION = "オンライン v2 リアルビル";
+var NET_VERSION = "オンライン v2.1 リアルビル";
 var NET = {
   on: false, role: null, myTeam: "ally", oppTeam: "enemy",
   name: "", peerName: "", peerUid: null, code: "",
