@@ -4814,8 +4814,9 @@ function quitToMenu() {
    Start/resume clicks fullscreen the game container, then request
    pointer lock on that same container. The game never waits for either:
    if refused (iframe, browser cooldown, ...), the next click or key
-   press retries, plain mouse movement still turns the view via the
-   delta from the previous mouse position, and CSS cursor:none on the
+   press retries (lock is requested synchronously inside that gesture,
+   before fullscreen), mouse movement amount (movementX/Y) still turns
+   the view, and CSS cursor:none on the
    root and every descendant keeps the OS cursor completely hidden
    (center crosshair only) regardless of lock success. The cursor comes
    back only on the start / shop / pause (Esc) / result screens. */
@@ -4824,6 +4825,8 @@ var mouseX = window.innerWidth / 2, mouseY = window.innerHeight / 2;
 var lastMouseX = null, lastMouseY = null;
 var mouseLookArmed = false;   // a mouse move happened during this play stretch
 var lastLockAttempt = 0;
+var lockLossSuppressUntil = 0;  // fullscreen transition may drop lock: do not pause for that
+var lastLockHint = 0;
 
 function resetMouseLook() {
   lastMouseX = mouseX; lastMouseY = mouseY;
@@ -4833,13 +4836,13 @@ function lockPointer(force) {
   if (IS_TOUCH || pointerLocked) return;
   if (G.state !== "playing" && G.state !== "dropping") return;
   var now = performance.now();
-  if (!force && now - lastLockAttempt < 1500) return;  // avoid spamming retries
+  if (!force && now - lastLockAttempt < 800) return;  // avoid spamming retries
   lastLockAttempt = now;
   try {
     var req = gameContainer.requestPointerLock || gameContainer.webkitRequestPointerLock;
     var p = req && req.call(gameContainer);
-    if (p && p.catch) p.catch(function () { /* refused: mouse-move fallback stays on */ });
-  } catch (e) { /* refused: mouse-move fallback stays on */ }
+    if (p && p.catch) p.catch(function () { onPointerLockError(); });
+  } catch (e) { onPointerLockError(); }
 }
 var lastFsAttempt = 0;
 var isFullscreen = false;
@@ -4850,21 +4853,28 @@ var isFullscreen = false;
 function enterFullscreenAndLock(force) {
   if (G.state !== "playing" && G.state !== "dropping") return;
   var now = performance.now();
+  /* Lock FIRST, synchronously, while this call is still inside the user
+     gesture (start button / resume / click / key press). Waiting for the
+     fullscreen promise first can lose the transient activation, the lock
+     is refused, and without lock the OS cursor stops at the screen edge
+     so the view cannot turn any further that way. The online countdown
+     start has no gesture at all, so the first click in the match must
+     lock immediately here. */
+  lockPointer(force);
   var wantFs = !document.fullscreenElement && !document.webkitFullscreenElement;
   if (wantFs && (force || now - lastFsAttempt >= 1500)) {
     lastFsAttempt = now;
+    lockLossSuppressUntil = now + 1500;
     try {
       var el = gameContainer;
       var req = el.requestFullscreen || el.webkitRequestFullscreen;
       var p = req && req.call(el);
       if (p && p.then) {
-        p.then(function () { lockPointer(true); },
-               function () { lockPointer(true); });
-        return;
+        p.then(function () { if (!pointerLocked) lockPointer(true); },
+               function () { if (!pointerLocked) lockPointer(true); });
       }
-    } catch (e) { /* fullscreen refused: fall through to pointer lock */ }
+    } catch (e) { /* fullscreen refused: pointer lock above still stands */ }
   }
-  lockPointer(force);
 }
 function exitFullscreen() {
   try {
@@ -4884,7 +4894,10 @@ function onFullscreenChange() {
     return;
   }
   /* entering fullscreen (or a refused/irrelevant change) during play must
-     keep the cursor hidden: re-assert the in-game class, never clear it */
+     keep the cursor hidden: re-assert the in-game class, never clear it.
+     If the fullscreen transition dropped the pointer lock, take it back. */
+  if (isFullscreen && !pointerLocked &&
+      (G.state === "playing" || G.state === "dropping")) lockPointer(true);
   updateCursorCross();
 }
 document.addEventListener("fullscreenchange", onFullscreenChange);
@@ -4907,8 +4920,17 @@ function onPointerLockChange() {
       resetMouseLook();
     }
   } else if (wasLocked && (G.state === "playing" || G.state === "dropping")) {
-    pauseGame();         // Esc (or lock loss) during play -> pause, cursor returns
-    return;
+    if (performance.now() < lockLossSuppressUntil) {
+      /* lock dropped by our own fullscreen transition, not Esc: stay in
+         the match and re-lock (Esc still pauses via fullscreenchange) */
+      setTimeout(function () {
+        if (!pointerLocked && (G.state === "playing" || G.state === "dropping"))
+          lockPointer(true);
+      }, 60);
+    } else {
+      pauseGame();       // Esc (or lock loss) during play -> pause, cursor returns
+      return;
+    }
   }
   updateCursorCross();
 }
@@ -4917,6 +4939,15 @@ document.addEventListener("webkitpointerlockchange", onPointerLockChange);
 function onPointerLockError() {
   pointerLocked = false;   // lock refused: game keeps running on mouse-move look
   updateCursorCross();
+  /* Without lock the cursor stops at the screen edge and the view cannot
+     turn further that way, so tell the player the one action that fixes
+     it. Throttled so repeated refusals do not spam the toast. */
+  var now = performance.now();
+  if (!IS_TOUCH && (G.state === "playing" || G.state === "dropping") &&
+      now - lastLockHint > 8000) {
+    lastLockHint = now;
+    showToast("画面をクリックするとマウスが固定されて、360度どこへでも向けるよ");
+  }
 }
 document.addEventListener("pointerlockerror", onPointerLockError);
 document.addEventListener("webkitpointerlockerror", onPointerLockError);
@@ -4946,14 +4977,17 @@ function applyMouseLook(dx, dy) {
   player.pitch = clamp(player.pitch - dy * sens, -1.45, 1.45);  // mouse up -> look up
 }
 document.addEventListener("mousemove", function (e) {
-  var dx = 0, dy = 0;
-  if (pointerLocked) {
-    dx = e.movementX || 0;
-    dy = e.movementY || 0;
-  } else if (lastMouseX !== null) {
-    dx = clamp(e.clientX - lastMouseX, -260, 260);
-    dy = clamp(e.clientY - lastMouseY, -260, 260);
-  }
+  /* Movement amount is the main axis in BOTH modes: movementX/Y keeps
+     reporting how far the mouse moved even at the screen edge, while a
+     clientX/Y delta stops at the edge and the view cannot turn further
+     that way. Client delta is only a fallback for browsers that report
+     no movement. No edge turn: stop the mouse and the view stops. */
+  var cdx = lastMouseX !== null ? clamp(e.clientX - lastMouseX, -260, 260) : 0;
+  var cdy = lastMouseY !== null ? clamp(e.clientY - lastMouseY, -260, 260) : 0;
+  var dx = (typeof e.movementX === "number" && e.movementX !== 0)
+    ? clamp(e.movementX, -400, 400) : cdx;
+  var dy = (typeof e.movementY === "number" && e.movementY !== 0)
+    ? clamp(e.movementY, -400, 400) : cdy;
   lastMouseX = e.clientX; lastMouseY = e.clientY;
   mouseX = e.clientX; mouseY = e.clientY;
   if ((G.state === "playing" || G.state === "dropping") && player) {
