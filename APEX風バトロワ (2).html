@@ -4961,25 +4961,9 @@ document.addEventListener("mousemove", function (e) {
     applyMouseLook(dx, dy);
   }
 });
-/* Fallback edge turn: without pointer lock the mouse stops at the screen
-   edge, so while it rests there keep turning in that direction. */
-function applyEdgeTurn(dt) {
-  if (pointerLocked || !mouseLookArmed || !player) return;
-  if (G.state !== "playing" && G.state !== "dropping") return;
-  var margin = 20, turnX = 0, turnY = 0;
-  if (mouseX < margin) turnX = -(1 - mouseX / margin);
-  else if (mouseX > window.innerWidth - margin)
-    turnX = 1 - (window.innerWidth - mouseX) / margin;
-  if (mouseY < margin) turnY = -(1 - mouseY / margin);
-  else if (mouseY > window.innerHeight - margin)
-    turnY = 1 - (window.innerHeight - mouseY) / margin;
-  turnX = clamp(turnX, -1, 1);
-  turnY = clamp(turnY, -1, 1);
-  if (!turnX && !turnY) return;
-  var f = mouseZoomFactor();
-  player.yaw -= turnX * 2.0 * f * dt;
-  player.pitch = clamp(player.pitch - turnY * 1.4 * f * dt, -1.45, 1.45);
-}
+/* No edge turn: the view rotates only by the amount the mouse actually
+   moves, in pointer lock and in the lock-refused fallback alike. When
+   the mouse stops (including resting at a screen edge) the view stops. */
 document.addEventListener("mouseleave", function () {
   mouseLookArmed = false;
   lastMouseX = null; lastMouseY = null;   // re-entry must not jump the view
@@ -5245,7 +5229,6 @@ function loop(now) {
   lastT = now;
   if (G.state === "playing" || G.state === "dropping") {
     G.time += dt;
-    applyEdgeTurn(dt);
     updatePlayer(dt);
     if (player.landed) {
       if (NET.on && NET.role === "guest") netGuestZone(dt); else updateZone(dt);
